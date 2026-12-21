@@ -80,13 +80,32 @@
       requestAnimationFrame(tick);
     });
 
-    await wait(200);
-    intro.classList.add('is-out');     // nome sai, janela cresce e uma cortina clara sobe
-    await wait(850);
+    await wait(150);
+    // mockups crescem e se dissolvem; contador e rótulos somem
+    intro.classList.add('is-out');
+    await wait(260);
+
+    // o nome voa até a posição exata do título da hero (cada linha para a sua linha)
+    const masks = [...intro.querySelectorAll('.intro__mask')];
+    const title = document.querySelector('.hero__title');
+    const targets = title ? [title.querySelector('.word'), title.querySelector('.hero__role .word')] : [];
+    masks.forEach((m, i) => {
+      const from = m.querySelector('.intro__ch');
+      const to = targets[i];
+      if (!from || !to) return;
+      const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+      m.style.setProperty('--dx', `${b.left - a.left}px`);
+      m.style.setProperty('--dy', `${b.bottom - a.bottom}px`);
+    });
+    intro.classList.add('is-fly');
+    await wait(1080);
+
+    // pouso: o título da hero aparece pronto por baixo e a abertura se desfaz
+    root.classList.add('intro-handoff');
     root.classList.remove('is-intro');
-    startSite();                       // a hero começa a animar por baixo da cortina
-    intro.classList.add('is-wipe');    // a cortina sai revelando o site
-    await wait(1150);
+    startSite();
+    intro.classList.add('is-fade');
+    await wait(420);
     intro.remove();
   };
 
@@ -145,6 +164,118 @@
   };
   observe('.reveal', 0.15);
   observe('.split[data-split="view"]', 0.3);
+
+  /* ------------------------------------------------------------------
+     Hero → próxima seção: o nome explode em milhares de partículas
+     (ligado à rolagem: voltando a rolagem, as partículas se remontam)
+  ------------------------------------------------------------------ */
+  const heroTitle = document.querySelector('.hero__title');
+  const heroEl = document.querySelector('.hero');
+  if (heroTitle && heroEl && !reduceMotion && 'getContext' in document.createElement('canvas')) {
+    const cv = document.createElement('canvas');
+    cv.className = 'shatter';
+    cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv);
+    const cx = cv.getContext('2d');
+    const sides = heroEl.querySelectorAll('.hero__left, .hero__right');
+    let parts = null, dpr = 1, vw = 0, vh = 0, pending = false, shown = false;
+
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const size = () => {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      vw = innerWidth; vh = innerHeight;
+      cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
+    };
+
+    // desenha cada letra num canvas de rascunho e transforma os pixels em partículas
+    const build = () => {
+      const tr = heroTitle.getBoundingClientRect();
+      const ox = tr.left + scrollX, oy = tr.top + scrollY;
+      const PAD = 60;
+      const w = Math.ceil(tr.width + PAD * 2), h = Math.ceil(tr.height + PAD * 2);
+      const oc = document.createElement('canvas');
+      oc.width = w; oc.height = h;
+      const o = oc.getContext('2d');
+      o.fillStyle = '#fff';
+      o.textBaseline = 'alphabetic';
+      heroTitle.querySelectorAll('.char').forEach((ch) => {
+        const cs = getComputedStyle(ch);
+        o.font = `${cs.fontStyle} 300 ${cs.fontSize} ${cs.fontFamily}`;
+        const m = o.measureText(ch.textContent);
+        const A = m.fontBoundingBoxAscent, D = m.fontBoundingBoxDescent;
+        // posição real da letra (sem as animações), relativa ao título
+        let x = 0, y = 0, el = ch;
+        while (el && el !== heroTitle) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; }
+        const top = y + (ch.offsetHeight - (A + D)) / 2 + A;
+        o.fillText(ch.textContent, x + PAD, top + PAD);
+      });
+      const data = o.getImageData(0, 0, w, h).data;
+      const step = tr.width > 700 ? 3 : 2;
+      const cxm = w / 2, cym = h / 2;
+      const list = [];
+      for (let y = 0; y < h; y += step) {
+        for (let x = 0; x < w; x += step) {
+          if (data[(y * w + x) * 4 + 3] < 120) continue;
+          const dx = x - cxm, dy = y - cym;
+          const ang = Math.atan2(dy, dx) + rand(-.55, .55);
+          const dist = rand(260, 1100) * (tr.width > 700 ? 1 : .6);
+          const r = Math.hypot(dx / w, dy / h);                 // 0 no centro → ~0.7 nas pontas
+          list.push({
+            x: ox - PAD + x, y: oy - PAD + y,
+            vx: Math.cos(ang) * dist, vy: Math.sin(ang) * dist - rand(80, 420),
+            s: step * rand(.7, 1.45), spin: rand(-1, 1),
+            d: Math.min(.32, r * .38 + rand(0, .1)),           // explode do centro para fora
+            wob: rand(0, Math.PI * 2),
+          });
+        }
+      }
+      parts = list;
+    };
+
+    const ease = (t) => 1 - Math.pow(1 - t, 3);
+    const render = () => {
+      pending = false;
+      const p = Math.max(0, Math.min(1, scrollY / (heroEl.offsetHeight * .55)));
+      if (p <= 0.001) {
+        if (shown) { cx.clearRect(0, 0, cv.width, cv.height); cv.style.opacity = '0'; heroTitle.style.opacity = ''; sides.forEach((s) => (s.style.opacity = '')); shown = false; }
+        return;
+      }
+      if (!parts) build();
+      if (!shown) { cv.style.opacity = '1'; shown = true; }
+      heroTitle.style.opacity = String(Math.max(0, 1 - p / .06));   // o texto some suavemente enquanto as partículas assumem
+      sides.forEach((s) => (s.style.opacity = String(Math.max(0, 1 - p * 2.2))));
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cx.clearRect(0, 0, vw, vh);
+      cx.fillStyle = '#e8e5de';
+      const fadeIn = Math.min(1, p / .04);
+      const sy = scrollY, sx = scrollX;
+      for (let i = 0; i < parts.length; i++) {
+        const t = parts[i];
+        const q = Math.max(0, Math.min(1, (p - t.d) / (1 - t.d)));
+        const e = ease(q);
+        const a = (1 - Math.pow(q, 1.3)) * fadeIn;
+        if (a <= 0.01) continue;
+        const x = t.x + t.vx * e + Math.sin(t.wob + q * 7) * 24 * q - sx;
+        const y = t.y + t.vy * e + 260 * q * q - sy;           // leve gravidade no fim
+        if (y < -20 || y > vh + 20 || x < -20 || x > vw + 20) continue;
+        const sz = t.s * (1 - .45 * q);
+        cx.globalAlpha = a;
+        if (q > 0.02 && t.spin > .4) {                          // alguns pedaços giram
+          cx.save(); cx.translate(x, y); cx.rotate(t.spin * q * 6); cx.fillRect(-sz / 2, -sz / 2, sz, sz * 1.6); cx.restore();
+        } else {
+          cx.fillRect(x, y, sz, sz);
+        }
+      }
+      cx.globalAlpha = 1;
+    };
+    const queue = () => { if (!pending) { pending = true; requestAnimationFrame(render); } };
+    size();
+    addEventListener('scroll', queue, { passive: true });
+    let rt;
+    addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { size(); parts = null; queue(); }, 150); });
+    if (document.fonts) document.fonts.ready.then(() => { parts = null; queue(); });
+    queue();
+  }
 
   /* ------------------------------------------------------------------
      Vídeos dos projetos: carregam e tocam só quando aparecem na tela
