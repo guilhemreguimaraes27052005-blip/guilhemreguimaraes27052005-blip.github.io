@@ -52,7 +52,7 @@
       ctx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
     };
     // espera as fontes (no máx. 1s) para o nome não "piscar"
-    await Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), wait(1000)]);
+    await Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), wait(500)]);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     intro.classList.add('is-on');
 
