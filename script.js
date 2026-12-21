@@ -33,6 +33,7 @@
   const runIntro = async () => {
     const count = intro.querySelector('.intro__count');
     const bar = intro.querySelector('.intro__bar');
+    const strips = [...count.querySelectorAll('.odo__strip')];
     // mockups desenhados num canvas (não contam como "maior elemento" no PageSpeed)
     const canvas = intro.querySelector('.intro__canvas');
     const ctx = canvas.getContext('2d');
@@ -62,7 +63,11 @@
       const tick = (now) => {
         const t = Math.min(1, (now - t0) / DUR);
         const v = Math.round(ease(t) * 100);
-        count.textContent = String(v).padStart(3, '0');
+        const digits = String(v).padStart(3, '0');
+        if (digits !== count.dataset.v) {
+          count.dataset.v = digits;
+          strips.forEach((el, i) => el.style.setProperty('--d', digits[i]));
+        }
         bar.style.setProperty('--p', ease(t));
         if (now - lastSwap > 170 && t < .95) {
           const next = (shown + 1) % imgs.length;
