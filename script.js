@@ -1,0 +1,178 @@
+(() => {
+  const root = document.documentElement;
+
+  /* ------------------------------------------------------------------
+     Abrindo direto do disco (file://): links de pasta apontam para index.html
+  ------------------------------------------------------------------ */
+  if (location.protocol === 'file:') {
+    document.querySelectorAll('a[href]').forEach((a) => {
+      const href = a.getAttribute('href');
+      if (/^(?:[a-z]+:|#|\/\/)/i.test(href)) return;
+      const [path, hash] = href.split('#');
+      if (path === '' ) return;
+      if (path.endsWith('/') || path === '.' ) a.setAttribute('href', (path === '.' ? './' : path) + 'index.html' + (hash ? '#' + hash : ''));
+    });
+  }
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ------------------------------------------------------------------
+     Abertura: letras do hero + textos laterais
+  ------------------------------------------------------------------ */
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      root.classList.add('is-loaded');
+      document.querySelectorAll('.split[data-split="mount"]').forEach((el) => el.classList.add('is-in'));
+    });
+  });
+
+  /* ------------------------------------------------------------------
+     Revelação ao rolar (uma vez)
+  ------------------------------------------------------------------ */
+  const observe = (selector, threshold) => {
+    const els = document.querySelectorAll(selector);
+    if (!('IntersectionObserver' in window)) {
+      els.forEach((el) => el.classList.add('is-in'));
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-in');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold });
+    els.forEach((el) => io.observe(el));
+  };
+  observe('.reveal', 0.15);
+  observe('.split[data-split="view"]', 0.3);
+
+  /* ------------------------------------------------------------------
+     Vídeos dos projetos: carregam e tocam só quando aparecem na tela
+  ------------------------------------------------------------------ */
+  const videos = document.querySelectorAll('.showcase__video');
+  if (videos.length && 'IntersectionObserver' in window) {
+    const vio = new IntersectionObserver((entries) => {
+      entries.forEach(({ target: v, isIntersecting }) => {
+        if (isIntersecting) {
+          const s = v.querySelector('source[data-src]');
+          if (s) { s.src = s.dataset.src; s.removeAttribute('data-src'); v.load(); }
+          if (!reduceMotion) v.play().catch(() => {});
+        } else if (!v.paused) v.pause();
+      });
+    }, { threshold: 0.25 });
+    videos.forEach((v) => vio.observe(v));
+  }
+
+  /* ------------------------------------------------------------------
+     Menu mobile
+  ------------------------------------------------------------------ */
+  const nav = document.getElementById('nav');
+  const toggle = nav.querySelector('.nav__toggle');
+  const CLOSED = 62;
+  const mqPhone = window.matchMedia('(max-width: 809.98px)');
+
+  const setMenu = (open) => {
+    nav.classList.toggle('is-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    nav.style.height = open ? nav.scrollHeight + 'px' : CLOSED + 'px';
+  };
+  toggle.addEventListener('click', () => setMenu(!nav.classList.contains('is-open')));
+  nav.querySelectorAll('.nav__links a').forEach((a) => a.addEventListener('click', () => {
+    if (mqPhone.matches) setMenu(false);
+  }));
+  mqPhone.addEventListener('change', () => {
+    nav.classList.remove('is-open');
+    toggle.setAttribute('aria-expanded', 'false');
+    nav.style.height = '';
+  });
+
+  /* ------------------------------------------------------------------
+     Image Trail (rastro de imagens seguindo o mouse no hero)
+     imageWidth 100 · spacing 60 · lifetime .9s · max 9 · tilt 6
+  ------------------------------------------------------------------ */
+  const trail = document.getElementById('trail');
+  if (!trail || reduceMotion) return;
+
+  const IMAGES = Array.from({ length: 9 }, (_, i) => `assets/trail/trail-${i + 1}.jpg`);
+  const SPACING = 60, LIFETIME = 900, MAX = 9, TILT = 6;
+
+  // Mola (stiffness 380, damping 30, mass .6) convertida em easing linear()
+  const springEasing = (() => {
+    const k = 380, c = 30, m = 0.6, dt = 1 / 600;
+    let x = 0, v = 0, t = 0;
+    const pts = [];
+    while (t < 2) {
+      const a = (-k * (x - 1) - c * v) / m;
+      v += a * dt; x += v * dt; t += dt;
+      pts.push([t, x]);
+      if (Math.abs(x - 1) < 0.0005 && Math.abs(v) < 0.01) break;
+    }
+    const dur = t;
+    const step = Math.max(1, Math.floor(pts.length / 40));
+    const stops = ['0'];
+    for (let i = step; i < pts.length; i += step) stops.push(`${pts[i][1].toFixed(4)} ${(pts[i][0] / dur * 100).toFixed(2)}%`);
+    stops.push('1');
+    const easing = `linear(${stops.join(', ')})`;
+    const ok = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('transition-timing-function', easing);
+    return { easing: ok ? easing : 'cubic-bezier(.2, .9, .3, 1)', duration: dur * 1000 };
+  })();
+
+  // Pré-carrega as imagens
+  IMAGES.forEach((src) => { const im = new Image(); im.src = src; });
+
+  let last = null, count = 0;
+  const live = [];
+
+  const removeItem = (item) => {
+    const i = live.indexOf(item);
+    if (i === -1) return;
+    live.splice(i, 1);
+    clearTimeout(item.timer);
+    const anim = item.el.animate(
+      [
+        { opacity: getComputedStyle(item.el).opacity, transform: item.el.style.transform },
+        { opacity: 0, transform: `translate(-50%, -50%) scale(.85) rotate(${item.rot}deg)` }
+      ],
+      { duration: 350, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'forwards' }
+    );
+    anim.onfinish = () => item.el.remove();
+  };
+
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const r = trail.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    if (x < 0 || y < 0 || x > r.width || y > r.height) { last = null; return; }
+    if (last && Math.hypot(x - last.x, y - last.y) < SPACING) return;
+    last = { x, y };
+
+    const id = count++;
+    const rot = (Math.random() * 2 - 1) * TILT;
+    const el = document.createElement('div');
+    el.className = 'trail__item';
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.transform = `translate(-50%, -50%) scale(1) rotate(${rot}deg)`;
+    const img = document.createElement('img');
+    img.src = IMAGES[id % IMAGES.length];
+    img.alt = '';
+    img.draggable = false;
+    el.appendChild(img);
+    trail.appendChild(el);
+
+    el.animate(
+      [
+        { opacity: 0, transform: `translate(-50%, -50%) scale(.6) rotate(${rot * 1.8}deg)` },
+        { opacity: 1, transform: `translate(-50%, -50%) scale(1) rotate(${rot}deg)` }
+      ],
+      { duration: springEasing.duration, easing: springEasing.easing }
+    );
+
+    const item = { el, rot };
+    item.timer = setTimeout(() => removeItem(item), LIFETIME);
+    live.push(item);
+    while (live.length > MAX) removeItem(live[0]);
+  }, { passive: true });
+})();
