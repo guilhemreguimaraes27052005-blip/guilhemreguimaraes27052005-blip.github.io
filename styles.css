@@ -654,11 +654,7 @@ h3, h5, blockquote { margin: 0; }
   transition: clip-path 1.1s cubic-bezier(.76, 0, .24, 1), transform 1.1s cubic-bezier(.76, 0, .24, 1), opacity .6s;
 }
 .intro.is-on .intro__frame { clip-path: inset(0 0 0 0 round 6px); }
-.intro__frame img {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.12);
-  transition: transform 1.6s var(--ease-out);
-}
-.intro__frame img.is-active { opacity: 1; transform: scale(1); }
+.intro__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #1a1a19; }
 .intro__name {
   position: absolute; margin: 0; z-index: 3; display: flex; flex-direction: column; align-items: center;
   font-family: var(--serif); font-weight: 400; color: #e8e5de; mix-blend-mode: difference; text-align: center;

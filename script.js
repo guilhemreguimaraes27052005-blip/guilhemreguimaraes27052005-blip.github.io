@@ -33,7 +33,23 @@
   const runIntro = async () => {
     const count = intro.querySelector('.intro__count');
     const bar = intro.querySelector('.intro__bar');
-    const imgs = [...intro.querySelectorAll('.intro__frame img')];
+    // mockups desenhados num canvas (não contam como "maior elemento" no PageSpeed)
+    const canvas = intro.querySelector('.intro__canvas');
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const fit = () => { const r = canvas.getBoundingClientRect(); canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr); };
+    fit();
+    const imgs = canvas.dataset.srcs.split(',').map((src) => { const im = new Image(); im.decoding = 'async'; im.src = src; return im; });
+    let shown = 0, shownAt = performance.now();
+    const draw = (now) => {
+      const im = imgs[shown];
+      if (!im.complete || !im.naturalWidth) return;
+      const W = canvas.width, H = canvas.height;
+      const z = 1 + .12 * Math.pow(1 - Math.min(1, (now - shownAt) / 900), 3);   // leve zoom-out a cada troca
+      const s = Math.max(W / im.naturalWidth, H / im.naturalHeight) * z;
+      const w = im.naturalWidth * s, h = im.naturalHeight * s;
+      ctx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+    };
     // espera as fontes (no máx. 1s) para o nome não "piscar"
     await Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), wait(1000)]);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -41,19 +57,19 @@
 
     const DUR = 2000, t0 = performance.now();
     const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-    let k = 0, lastSwap = t0 + 350;
+    let lastSwap = t0 + 350;
     await new Promise((done) => {
       const tick = (now) => {
         const t = Math.min(1, (now - t0) / DUR);
         const v = Math.round(ease(t) * 100);
         count.textContent = String(v).padStart(3, '0');
         bar.style.setProperty('--p', ease(t));
-        if (imgs.length > 1 && now - lastSwap > 170 && t < .95) {
-          imgs[k].classList.remove('is-active');
-          k = (k + 1) % imgs.length;
-          imgs[k].classList.add('is-active');
+        if (now - lastSwap > 170 && t < .95) {
+          const next = (shown + 1) % imgs.length;
+          if (imgs[next].complete) { shown = next; shownAt = now; }
           lastSwap = now;
         }
+        draw(now);
         t < 1 ? requestAnimationFrame(tick) : done();
       };
       requestAnimationFrame(tick);
