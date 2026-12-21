@@ -20,7 +20,7 @@
   <link rel="preload" href="assets/fonts/newsreader-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/hanken-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
-  <script>document.documentElement.classList.add('js');</script>
+  <script>document.documentElement.classList.add('js');(function(d){try{var r=document.referrer,o=location.origin,same=r&&o!=='null'&&r.indexOf(o)===0;if(!same&&!matchMedia('(prefers-reduced-motion: reduce)').matches)d.classList.add('has-intro','is-intro')}catch(e){}})(document.documentElement);</script>
 </head>
 <body>
   <!-- Ícones -->
@@ -30,6 +30,17 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="var(--sw,1.5)" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
 
+  <!-- Abertura -->
+  <div class="intro" id="intro" aria-hidden="true">
+    <div class="intro__top"><span class="mono">Guilherme</span><span class="mono">Web Designer</span><span class="mono">Portfólio 2026</span></div>
+    <div class="intro__center">
+      <div class="intro__frame"><img src="assets/img/p/nfc-one-512.jpg" alt="" decoding="async" class="is-active"><img src="assets/img/p/aioha-512.jpg" alt="" decoding="async"><img src="assets/img/p/choose-to-move-512.jpg" alt="" decoding="async"><img src="assets/img/p/buypv-devices-512.jpg" alt="" decoding="async"><img src="assets/img/p/aura-ea-512.jpg" alt="" decoding="async"><img src="assets/img/p/zoek-academia-512.jpg" alt="" decoding="async"><img src="assets/img/p/zoek-spa-laptop-512.jpg" alt="" decoding="async"><img src="assets/img/p/addept-512.jpg" alt="" decoding="async"></div>
+      <p class="intro__name"><span class="intro__mask l1"><span class="intro__ch" style="--i:0">G</span><span class="intro__ch" style="--i:1">u</span><span class="intro__ch" style="--i:2">i</span><span class="intro__ch" style="--i:3">l</span><span class="intro__ch" style="--i:4">h</span><span class="intro__ch" style="--i:5">e</span><span class="intro__ch" style="--i:6">r</span><span class="intro__ch" style="--i:7">m</span><span class="intro__ch" style="--i:8">e</span><span class="intro__ch" style="--i:9">,</span></span><span class="intro__mask l2"><span class="intro__ch" style="--i:10">W</span><span class="intro__ch" style="--i:11">e</span><span class="intro__ch" style="--i:12">b</span><span class="intro__ch" style="--i:13">&nbsp;</span><span class="intro__ch" style="--i:14">D</span><span class="intro__ch" style="--i:15">e</span><span class="intro__ch" style="--i:16">s</span><span class="intro__ch" style="--i:17">i</span><span class="intro__ch" style="--i:18">g</span><span class="intro__ch" style="--i:19">n</span><span class="intro__ch" style="--i:20">e</span><span class="intro__ch" style="--i:21">r</span></span></p>
+    </div>
+    <div class="intro__bottom"><span class="mono">Carregando portfólio</span><span class="intro__count">000</span></div>
+    <div class="intro__bar"><i></i></div>
+    <div class="intro__panel"></div>
+  </div>
   <div class="page">
     <!-- NAV -->
     <nav class="nav" id="nav" aria-label="Principal">
@@ -131,6 +142,13 @@
         </div>
       </section>
 
+      <!-- SERVIÇOS (faixa em movimento) -->
+      <section class="marquee frame" aria-label="Serviços: Sites institucionais, Landing pages, UI Design, Templates exclusivos, Sites responsivos, Design que converte">
+        <div class="marquee__track" aria-hidden="true">
+          <div class="marquee__group"><span class="marquee__item">Sites institucionais</span><span class="marquee__dot" aria-hidden="true"></span><span class="marquee__item marquee__item--em">Landing pages</span><span class="marquee__dot" aria-hidden="true"></span><span class="marquee__item">UI Design</span><span class="marquee__dot" aria-hidden="true"></span><span class="marquee__item marquee__item--em">Templates exclusivos</span><span class="marquee__dot" aria-hidden="true"></span><span class="marquee__item">Sites responsivos</span><span class="marquee__dot" aria-hidden="true"></span><span class="marquee__item marquee__item--em">Design que converte</span><span class="marquee__dot" aria-hidden="true"></span></div><div class="marquee__group"><span class="marquee__item">Sites institucionais</span><span class="marquee__dot" aria-hidden="true"></span><span class="marquee__item marquee__item--em">Landing pages</span><span class="marquee__dot" aria-hidden="true"></span><span class="marquee__item">UI Design</span><span class="marquee__dot" aria-hidden="true"></span><span class="marquee__item marquee__item--em">Templates exclusivos</span><span class="marquee__dot" aria-hidden="true"></span><span class="marquee__item">Sites responsivos</span><span class="marquee__dot" aria-hidden="true"></span><span class="marquee__item marquee__item--em">Design que converte</span><span class="marquee__dot" aria-hidden="true"></span></div>
+        </div>
+      </section>
+
       <!-- ABOUT -->
       <section class="about frame" id="about">
         <header class="sec-head reveal" style="--y:12px;--delay:.1s">
@@ -149,10 +167,12 @@
 
           <div class="about__copy">
             <p class="lead reveal" style="--y:12px;--delay:.45s">Sou Guilherme — web designer independente. Crio sites sob medida, unindo <em>design exclusivo, performance e usabilidade</em> para levar cada marca além.</p>
-            <div class="stats">
-              <div class="stat reveal" style="--delay:.3s"><p class="stat__num">08</p><p class="mono stat__label">Projetos no portfólio</p></div>
-              <div class="stat reveal" style="--delay:.3s"><p class="stat__num">07</p><p class="mono stat__label">Segmentos atendidos</p></div>
-              <div class="stat reveal" style="--delay:.3s"><p class="stat__num">02</p><p class="mono stat__label">Anos de experiência</p></div>
+            <div class="steps">
+              <p class="mono steps__label reveal" style="--y:12px;--delay:.2s">Como eu trabalho</p>
+              <div class="step reveal" style="--y:16px;--delay:0.30s"><span class="step__line" aria-hidden="true"></span><p class="mono step__num">01</p><h3 class="step__title">Descoberta</h3><p class="body step__text">Entendo o seu negócio, o seu público e o que o site precisa entregar.</p></div>
+              <div class="step reveal" style="--y:16px;--delay:0.42s"><span class="step__line" aria-hidden="true"></span><p class="mono step__num">02</p><h3 class="step__title">Design</h3><p class="body step__text">Crio um layout exclusivo, pensado para a sua marca e para gerar contatos.</p></div>
+              <div class="step reveal" style="--y:16px;--delay:0.54s"><span class="step__line" aria-hidden="true"></span><p class="mono step__num">03</p><h3 class="step__title">Desenvolvimento</h3><p class="body step__text">Transformo o design em um site rápido, responsivo e fácil de atualizar.</p></div>
+              <div class="step reveal" style="--y:16px;--delay:0.66s"><span class="step__line" aria-hidden="true"></span><p class="mono step__num">04</p><h3 class="step__title">Lançamento</h3><p class="body step__text">Publico, testo em todos os dispositivos e acompanho os primeiros resultados.</p></div>
             </div>
           </div>
         </div>

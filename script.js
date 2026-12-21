@@ -18,12 +18,90 @@
   /* ------------------------------------------------------------------
      Abertura: letras do hero + textos laterais
   ------------------------------------------------------------------ */
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      root.classList.add('is-loaded');
-      document.querySelectorAll('.split[data-split="mount"]').forEach((el) => el.classList.add('is-in'));
+  const startSite = () => {
+    root.classList.add('is-loaded');
+    document.querySelectorAll('.split[data-split="mount"]').forEach((el) => el.classList.add('is-in'));
+  };
+
+  /* ------------------------------------------------------------------
+     Abertura animada (só na home, ao entrar no site)
+     contador + barra · mockups passando · nome subindo letra a letra ·
+     cortina subindo e revelando a página
+  ------------------------------------------------------------------ */
+  const intro = document.getElementById('intro');
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const runIntro = async () => {
+    const count = intro.querySelector('.intro__count');
+    const bar = intro.querySelector('.intro__bar');
+    const imgs = [...intro.querySelectorAll('.intro__frame img')];
+    // espera as fontes (no máx. 1s) para o nome não "piscar"
+    await Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), wait(1000)]);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    intro.classList.add('is-on');
+
+    const DUR = 2000, t0 = performance.now();
+    const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    let k = 0, lastSwap = t0 + 350;
+    await new Promise((done) => {
+      const tick = (now) => {
+        const t = Math.min(1, (now - t0) / DUR);
+        const v = Math.round(ease(t) * 100);
+        count.textContent = String(v).padStart(3, '0');
+        bar.style.setProperty('--p', ease(t));
+        if (imgs.length > 1 && now - lastSwap > 170 && t < .95) {
+          imgs[k].classList.remove('is-active');
+          k = (k + 1) % imgs.length;
+          imgs[k].classList.add('is-active');
+          lastSwap = now;
+        }
+        t < 1 ? requestAnimationFrame(tick) : done();
+      };
+      requestAnimationFrame(tick);
     });
-  });
+
+    await wait(200);
+    intro.classList.add('is-out');     // nome sai, janela cresce e uma cortina clara sobe
+    await wait(850);
+    root.classList.remove('is-intro');
+    startSite();                       // a hero começa a animar por baixo da cortina
+    intro.classList.add('is-wipe');    // a cortina sai revelando o site
+    await wait(1150);
+    intro.remove();
+  };
+
+  if (intro && root.classList.contains('has-intro')) {
+    runIntro().catch(() => { intro.remove(); root.classList.remove('is-intro'); startSite(); });
+  } else {
+    if (intro) intro.remove();
+    requestAnimationFrame(() => requestAnimationFrame(startSite));
+  }
+
+  /* ------------------------------------------------------------------
+     Faixa de serviços: anda sozinha e acelera / inverte com a rolagem
+  ------------------------------------------------------------------ */
+  const track = document.querySelector('.marquee__track');
+  if (track && !reduceMotion) {
+    const group = track.children[0];
+    let x = 0, dir = -1, boost = 0, lastY = scrollY, lastT = performance.now(), visible = true, running = false;
+    const BASE = 55; // px por segundo
+    const step = (now) => {
+      const dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
+      const dy = scrollY - lastY; lastY = scrollY;
+      if (dy) { dir = dy > 0 ? -1 : 1; boost = Math.min(900, boost + Math.abs(dy) * 6); }
+      boost *= .92;
+      const w = group.offsetWidth;
+      x += dir * (BASE + boost) * dt;
+      if (x <= -w) x += w;
+      if (x > 0) x -= w;
+      track.style.transform = `translate3d(${x}px,0,0)`;
+      if (visible) requestAnimationFrame(step); else running = false;
+    };
+    const go = () => { if (!running) { running = true; lastT = performance.now(); lastY = scrollY; requestAnimationFrame(step); } };
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) go(); }).observe(track);
+    }
+    go();
+  }
 
   /* ------------------------------------------------------------------
      Revelação ao rolar (uma vez)
