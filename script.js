@@ -37,14 +37,16 @@
     // mockups desenhados num canvas (não contam como "maior elemento" no PageSpeed)
     const canvas = intro.querySelector('.intro__canvas');
     const ctx = canvas.getContext('2d');
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = 1;   // resolução 1x basta para mockups que passam rápido e deixa a abertura leve
     const fit = () => { const r = canvas.getBoundingClientRect(); canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr); };
     fit();
     const imgs = canvas.dataset.srcs.split(',').map((src) => { const im = new Image(); im.decoding = 'async'; im.src = src; return im; });
-    let shown = 0, shownAt = performance.now();
+    let shown = 0, shownAt = performance.now(), lastDraw = 0;
     const draw = (now) => {
       const im = imgs[shown];
       if (!im.complete || !im.naturalWidth) return;
+      if (now - lastDraw < 32) return;   // ~30 quadros/s no zoom
+      lastDraw = now;
       const W = canvas.width, H = canvas.height;
       const z = 1 + .12 * Math.pow(1 - Math.min(1, (now - shownAt) / 900), 3);   // leve zoom-out a cada troca
       const s = Math.max(W / im.naturalWidth, H / im.naturalHeight) * z;
