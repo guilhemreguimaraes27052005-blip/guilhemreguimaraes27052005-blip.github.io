@@ -168,8 +168,8 @@
   observe('.split[data-split="view"]', 0.3);
 
   /* ------------------------------------------------------------------
-     Hero → próxima seção: o nome explode em milhares de partículas
-     (ligado à rolagem: voltando a rolagem, as partículas se remontam)
+     Hero → resto do site: o nome explode, os pedaços caem pela página
+     e se acumulam em cima dos cards, imagens, títulos e textos.
   ------------------------------------------------------------------ */
   const heroTitle = document.querySelector('.hero__title');
   const heroEl = document.querySelector('.hero');
@@ -180,17 +180,68 @@
     document.body.appendChild(cv);
     const cx = cv.getContext('2d');
     const sides = heroEl.querySelectorAll('.hero__left, .hero__right');
-    let parts = null, dpr = 1, vw = 0, vh = 0, pending = false, shown = false;
-
+    const COLOR = '#e8e5de';
     const rand = (a, b) => a + Math.random() * (b - a);
+    let dpr = 1, vw = 0, vh = 0, small = false;
+    let exploded = false, running = false, pending = false;
+    let grains = [];            // pedaços em movimento (coordenadas do documento)
+    let landed = [];            // pedaços pousados {s, c, h, sz, jx}
+    let surfaces = [];          // superfícies onde a areia acumula
+    let lastSurvey = 0;
+
     const size = () => {
       dpr = Math.min(2, window.devicePixelRatio || 1);
-      vw = innerWidth; vh = innerHeight;
+      vw = innerWidth; vh = innerHeight; small = vw < 810;
       cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
     };
 
-    // desenha cada letra num canvas de rascunho e transforma os pixels em partículas
-    const build = () => {
+    /* ---------- superfícies: topo de imagens, cards, botões e de cada linha de texto ---------- */
+    // caixas com borda/imagem visível (a areia pousa na linha de cima) e linhas de texto (pousa em cima das letras)
+    const BOX = '.sec-head, .card__img, .marquee, .about__portrait, .btn, .bar, .step__line, .cols';
+    const TEXT = '.sec-head .label, .sec-head .body, .card__title, .card__meta .body, .lead, .steps__label, .step__title, .step__text, .cta .kicker, .cta .display-2, .col .mono, .col__text, .col__list a, .about__figure figcaption';
+    const visible = (el) => {
+      const r = el.closest('.reveal, .split');
+      return !r || r.classList.contains('is-in');
+    };
+    const lineRects = (el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rows = [];
+      for (const r of range.getClientRects()) {
+        if (r.width < 2 || r.height < 2) continue;
+        const row = rows.find((q) => Math.abs(q.top - r.top) < r.height * .5);
+        if (row) { row.left = Math.min(row.left, r.left); row.right = Math.max(row.right, r.right); row.top = Math.min(row.top, r.top); row.h = Math.max(row.h, r.height); }
+        else rows.push({ left: r.left, right: r.right, top: r.top, h: r.height });
+      }
+      return rows.map((q) => ({ left: q.left, top: q.top + q.h * .1, width: q.right - q.left }));   // .2: aproxima do topo das letras
+    };
+    const survey = () => {
+      const sy = scrollY, sx = scrollX, keyed = new Map(surfaces.map((s) => [s.key, s]));
+      const next = [];
+      const add = (key, r, catchP) => {
+        if (r.width < 6) return;
+        const bin = small ? 2.5 : 3;
+        let s = keyed.get(key);
+        const n = Math.max(1, Math.ceil(r.width / bin));
+        if (!s || s.cols.length !== n) s = { key, cols: new Float32Array(n), sm: new Float32Array(n), bin, noise: Float32Array.from({ length: n }, () => Math.random()), dirty: true };
+        s.l = r.left + sx; s.t = r.top + sy; s.w = r.width; s.p = catchP;
+        next.push(s);
+      };
+      document.querySelectorAll(BOX).forEach((el, i) => { if (visible(el)) add('b' + i, el.getBoundingClientRect(), .3); });
+      document.querySelectorAll(TEXT).forEach((el, i) => { if (visible(el)) lineRects(el).forEach((r, k) => add(`t${i}.${k}`, r, .42)); });
+      // chão: fim da página (pega tudo que sobrou)
+      const page = document.querySelector('.page').getBoundingClientRect();
+      add('floor', { left: page.left + 22, top: page.bottom - (small ? 12 : 22), width: page.width - 44 }, 1);
+      next.sort((a, b) => a.t - b.t);
+      // descarta pilhas de superfícies que deixaram de existir
+      const alive = new Set(next);
+      if (landed.length) landed = landed.filter((g) => alive.has(g.s));
+      surfaces = next;
+      lastSurvey = performance.now();
+    };
+
+    /* ---------- explosão: as letras viram pedaços com velocidade ---------- */
+    const explode = () => {
       const tr = heroTitle.getBoundingClientRect();
       const ox = tr.left + scrollX, oy = tr.top + scrollY;
       const PAD = 60;
@@ -199,84 +250,169 @@
       oc.width = w; oc.height = h;
       const o = oc.getContext('2d');
       o.fillStyle = '#fff';
-      o.textBaseline = 'alphabetic';
       heroTitle.querySelectorAll('.char').forEach((ch) => {
         const cs = getComputedStyle(ch);
         o.font = `${cs.fontStyle} 300 ${cs.fontSize} ${cs.fontFamily}`;
         const m = o.measureText(ch.textContent);
         const A = m.fontBoundingBoxAscent, D = m.fontBoundingBoxDescent;
-        // posição real da letra (sem as animações), relativa ao título
         let x = 0, y = 0, el = ch;
         while (el && el !== heroTitle) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; }
-        const top = y + (ch.offsetHeight - (A + D)) / 2 + A;
-        o.fillText(ch.textContent, x + PAD, top + PAD);
+        o.fillText(ch.textContent, x + PAD, y + (ch.offsetHeight - (A + D)) / 2 + A + PAD);
       });
       const data = o.getImageData(0, 0, w, h).data;
       const step = tr.width > 700 ? 3 : 2;
-      const cxm = w / 2, cym = h / 2;
-      const list = [];
-      for (let y = 0; y < h; y += step) {
-        for (let x = 0; x < w; x += step) {
-          if (data[(y * w + x) * 4 + 3] < 120) continue;
-          const dx = x - cxm, dy = y - cym;
-          const ang = Math.atan2(dy, dx) + rand(-.55, .55);
-          const dist = rand(260, 1100) * (tr.width > 700 ? 1 : .6);
-          const r = Math.hypot(dx / w, dy / h);                 // 0 no centro → ~0.7 nas pontas
-          list.push({
-            x: ox - PAD + x, y: oy - PAD + y,
-            vx: Math.cos(ang) * dist, vy: Math.sin(ang) * dist - rand(80, 420),
-            s: step * rand(.7, 1.45), spin: rand(-1, 1),
-            d: Math.min(.32, r * .38 + rand(0, .1)),           // explode do centro para fora
-            wob: rand(0, Math.PI * 2),
-          });
-        }
+      const pts = [];
+      for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) if (data[(y * w + x) * 4 + 3] > 120) pts.push([x, y]);
+      const keep = small ? 1800 : 4200;                  // pedaços que vão cair e acumular
+      const cxm = w / 2, cym = h / 2, k = Math.min(1, keep / pts.length), scale = small ? .55 : 1;
+      for (const [x, y] of pts) {
+        const ang = Math.atan2(y - cym, x - cxm) + rand(-.6, .6);
+        const sp = rand(120, 820) * scale;
+        grains.push({
+          x: ox - PAD + x, y: oy - PAD + y,
+          vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - rand(150, 520) * scale,
+          sz: step * rand(.75, 1.3), wob: rand(0, 6.28), vt: rand(230, 520),
+          life: Math.random() < k ? Infinity : rand(.5, 1.4),   // o resto vira poeira e some no ar
+          age: 0, spin: rand(-1, 1),
+        });
       }
-      parts = list;
+      heroTitle.style.transition = 'opacity .12s';
+      heroTitle.style.opacity = '0';
+      exploded = true;
+      survey();
+      start();
     };
 
-    const ease = (t) => 1 - Math.pow(1 - t, 3);
-    const render = () => {
-      pending = false;
-      const p = Math.max(0, Math.min(1, scrollY / (heroEl.offsetHeight * .55)));
-      if (p <= 0.001) {
-        if (shown) { cx.clearRect(0, 0, cv.width, cv.height); cv.style.opacity = '0'; heroTitle.style.opacity = ''; sides.forEach((s) => (s.style.opacity = '')); shown = false; }
-        return;
+    /* ---------- física: gravidade, balanço, pouso e deslizamento ---------- */
+    const MAX_LANDED = () => (small ? 3000 : 9000);
+    const land = (g, s) => {
+      let c = Math.floor((g.x - s.l) / s.bin);
+      const n = s.cols.length, sz = g.sz;
+      const REPOSE = sz * .8;                             // inclinação máxima do monte (como areia)
+      for (let k = 0; k < 60; k++) {                      // escorrega para o vizinho mais baixo
+        const here = s.cols[c];
+        if ((c === 0 || c === n - 1) && here > REPOSE * 2 && Math.random() < .6) return false;   // cai pela borda
+        const L = c > 0 ? s.cols[c - 1] : 1e9, R = c < n - 1 ? s.cols[c + 1] : 1e9;
+        const goL = here - L > REPOSE, goR = here - R > REPOSE;
+        if (goL && goR) c += Math.random() < .5 ? -1 : 1;
+        else if (goL) c--; else if (goR) c++; else break;
       }
-      if (!parts) build();
-      if (!shown) { cv.style.opacity = '1'; shown = true; }
-      heroTitle.style.opacity = String(Math.max(0, 1 - p / .06));   // o texto some suavemente enquanto as partículas assumem
-      sides.forEach((s) => (s.style.opacity = String(Math.max(0, 1 - p * 2.2))));
+      const hh = s.cols[c];
+      s.cols[c] += sz * 1.25;                              // cada pedaço vale um punhado de areia
+      if (c > 0) s.cols[c - 1] += sz * .6;
+      if (c < n - 1) s.cols[c + 1] += sz * .6;
+      if (c > 1) s.cols[c - 2] += sz * .2;
+      if (c < n - 2) s.cols[c + 2] += sz * .2;
+      s.dirty = true;
+      landed.push({ s, c, h: hh, sz, jx: rand(-s.bin * .6, s.bin * .6) });
+      return true;
+    };
+    const findLower = (y) => { let lo = 0, hi = surfaces.length; while (lo < hi) { const m = (lo + hi) >> 1; if (surfaces[m].t < y) lo = m + 1; else hi = m; } return lo; };
+
+    let last = 0;
+    const tick = (now) => {
+      const dt = Math.min(.033, (now - last) / 1000 || .016); last = now;
+      if (now - lastSurvey > 700) survey();
+      const G = 1500, full = landed.length >= MAX_LANDED();
+      const out = [];
+      for (const g of grains) {
+        g.age += dt;
+        if (g.age > g.life) continue;
+        g.vy = Math.min(g.vt, g.vy + G * dt);
+        g.vx *= 1 - 1.6 * dt;
+        const nx = g.x + (g.vx + Math.sin(g.age * 2.6 + g.wob) * 38) * dt;
+        const ny = g.y + g.vy * dt;
+        let done = false;
+        if (g.vy > 0 && g.life === Infinity) {
+          for (let i = findLower(g.y - 60); i < surfaces.length; i++) {
+            const s = surfaces[i];
+            if (s.t > ny + 60) break;
+            if (nx < s.l || nx > s.l + s.w) continue;
+            const c = Math.floor((nx - s.l) / s.bin), top = s.t - s.cols[c];
+            if (g.y <= top && ny >= top) {
+              if (g.passed === s) continue;
+              g.passed = s;
+              if (Math.random() > s.p) continue;      // parte atravessa e segue caindo
+              g.x = nx;
+              if (full) { done = true; break; }
+              if (land(g, s)) { done = true; break; }
+              g.vx = (c < s.cols.length / 2 ? -1 : 1) * rand(40, 90); // escorregou pela borda
+            }
+          }
+        }
+        if (done) continue;
+        g.x = nx; g.y = ny;
+        if (g.y > document.documentElement.scrollHeight + 40) continue;
+        out.push(g);
+      }
+      grains = out;
+      draw();
+      if (grains.length) requestAnimationFrame(tick); else { running = false; survey(); draw(); }
+    };
+    const start = () => { if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); } };
+
+    const draw = () => {
+      const sy = scrollY, sx = scrollX;
       cx.setTransform(dpr, 0, 0, dpr, 0, 0);
       cx.clearRect(0, 0, vw, vh);
-      cx.fillStyle = '#e8e5de';
-      const fadeIn = Math.min(1, p / .04);
-      const sy = scrollY, sx = scrollX;
-      for (let i = 0; i < parts.length; i++) {
-        const t = parts[i];
-        const q = Math.max(0, Math.min(1, (p - t.d) / (1 - t.d)));
-        const e = ease(q);
-        const a = (1 - Math.pow(q, 1.3)) * fadeIn;
-        if (a <= 0.01) continue;
-        const x = t.x + t.vx * e + Math.sin(t.wob + q * 7) * 24 * q - sx;
-        const y = t.y + t.vy * e + 260 * q * q - sy;           // leve gravidade no fim
-        if (y < -20 || y > vh + 20 || x < -20 || x > vw + 20) continue;
-        const sz = t.s * (1 - .45 * q);
-        cx.globalAlpha = a;
-        if (q > 0.02 && t.spin > .4) {                          // alguns pedaços giram
-          cx.save(); cx.translate(x, y); cx.rotate(t.spin * q * 6); cx.fillRect(-sz / 2, -sz / 2, sz, sz * 1.6); cx.restore();
-        } else {
-          cx.fillRect(x, y, sz, sz);
+      cx.fillStyle = COLOR;
+      // montes de areia: silhueta suave + grãos soltos na borda
+      for (const s of surfaces) {
+        const top = s.t - sy;
+        if (top < -60 || top - 80 > vh) continue;
+        const n = s.cols.length;
+        if (s.dirty) {                                    // suaviza o perfil do monte
+          const a = s.sm; a.set(s.cols);
+          for (let pass = 0; pass < 2; pass++) for (let i = 1; i < n - 1; i++) a[i] = (a[i - 1] + a[i] * 2 + a[i + 1]) / 4;
+          s.dirty = false;
+          s.has = a.some((v) => v > .3);
         }
+        if (!s.has) continue;
+        const x0 = s.l - sx, a = s.sm;
+        cx.globalAlpha = .9;
+        cx.beginPath();
+        cx.moveTo(x0, top);
+        for (let i = 0; i < n; i++) cx.lineTo(x0 + (i + .5) * s.bin, top - a[i]);
+        cx.lineTo(x0 + s.w, top);
+        cx.closePath();
+        cx.fill();
+        cx.globalAlpha = .75;
+        for (let i = 0; i < n; i += 2) {                  // textura de grãos no topo
+          if (a[i] < .6) continue;
+          const nz = s.noise[i];
+          const gs = 1.2 + nz * 1.8;
+          cx.fillRect(x0 + i * s.bin + nz * 2, top - a[i] - gs * .5 + nz, gs, gs);
+        }
+      }
+      for (const g of grains) {
+        const x = g.x - sx, y = g.y - sy;
+        if (y < -10 || y > vh + 10 || x < -10 || x > vw + 10) continue;
+        cx.globalAlpha = g.life === Infinity ? 1 : Math.max(0, 1 - g.age / g.life);
+        if (g.spin > .45 && g.age < 2.5) {
+          cx.save(); cx.translate(x, y); cx.rotate(g.spin * g.age * 5); cx.fillRect(-g.sz / 2, -g.sz / 2, g.sz, g.sz * 1.7); cx.restore();
+        } else cx.fillRect(x, y, g.sz, g.sz);
       }
       cx.globalAlpha = 1;
     };
-    const queue = () => { if (!pending) { pending = true; requestAnimationFrame(render); } };
+
+    /* ---------- rolagem: dispara a explosão; no topo o nome se remonta ---------- */
+    const onScroll = () => {
+      pending = false;
+      const p = Math.max(0, Math.min(1, scrollY / (heroEl.offsetHeight * .5)));
+      sides.forEach((el) => (el.style.opacity = p > 0 ? String(Math.max(0, 1 - p * 2.2)) : ''));
+      if (!exploded && scrollY > 30 && root.classList.contains('is-loaded')) explode();
+      else if (exploded && scrollY < 4) {
+        exploded = false;
+        heroTitle.style.transition = 'opacity .8s';
+        heroTitle.style.opacity = '';
+      }
+      if (!running) draw();
+    };
     size();
-    addEventListener('scroll', queue, { passive: true });
+    cv.style.opacity = '1';
+    addEventListener('scroll', () => { if (!pending) { pending = true; requestAnimationFrame(onScroll); } }, { passive: true });
     let rt;
-    addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { size(); parts = null; queue(); }, 150); });
-    if (document.fonts) document.fonts.ready.then(() => { parts = null; queue(); });
-    queue();
+    addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { size(); landed = []; surfaces = []; survey(); draw(); }, 200); });
   }
 
   /* ------------------------------------------------------------------
