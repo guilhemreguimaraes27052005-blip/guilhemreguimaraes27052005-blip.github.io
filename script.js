@@ -181,6 +181,8 @@
     const seed = (i) => { const x = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
     let vh = innerHeight, small = innerWidth < 810, cur = scrollY, lastCur = cur, running = false, items = [];
 
+    const vwN = () => innerWidth;
+    const it0 = (v) => !!(v && v.querySelector('source[src]'));
     const docTop = (el) => { let t = 0; while (el) { t += el.offsetTop; el = el.offsetParent; } return t; };
     // quebra o texto em palavras dentro de máscaras (para subir "de dentro" da linha)
     const maskWords = (el) => {
@@ -234,7 +236,21 @@
 
       // HERO (home): nome se dispersa em profundidade, a hero recua como um cartão
       const hero = document.querySelector('.stage > .hero');
-      if (hero) add(hero, 'hero', { chars: [...hero.querySelectorAll('.hero__title .char')], sides: [...hero.querySelectorAll('.hero__left, .hero__right')], title: hero.querySelector('.hero__title') });
+      if (hero) {
+        const chars = [...hero.querySelectorAll('.hero__title .char')];
+        const line2 = new Set(hero.querySelectorAll('.hero__role .char'));
+        const idx = new Map();
+        [chars.filter((c) => !line2.has(c)), chars.filter((c) => line2.has(c))].forEach((arr) => {
+          const mid = (arr.length - 1) / 2;
+          arr.forEach((c, i) => idx.set(c, { off: i - mid }));
+        });
+        const video = hero.querySelector('.hero__video');
+        add(hero, 'hero', {
+          chars, line2, idx, sides: [...hero.querySelectorAll('.hero__left, .hero__right')],
+          reel: hero.querySelector('.hero__reel'), video, label: hero.querySelector('.hero__reel-label'),
+          runway: document.querySelector('.hero-runway'), loaded: it0(video),
+        });
+      }
       // cabeçalhos das outras páginas: título se dispersa ao sair
       document.querySelectorAll('.phead, .whead, .ahead').forEach((el) => add(el, 'head', { chars: [...el.querySelectorAll('.split .char')], sides: [...el.querySelectorAll('.phead__side, .whead__side, .metaline')] }));
 
@@ -294,31 +310,63 @@
         if (it.kind !== 'hero' && it.kind !== 'head' && (it.top - cur > vh * 1.3 || it.top + it.h - cur < -vh * .6)) continue;
         switch (it.kind) {
           case 'hero': {
-            const p = clamp(cur / (it.h * .9));
-            if (Math.abs(p - it.last) < .0005) break; it.last = p;
+            // fase 1 (pista): o nome se abre e o vídeo de um projeto cresce do centro até a hero inteira
+            // fase 2: a seção de projetos sobe por cima e a hero recua levemente
+            const run = it.runway ? it.runway.offsetHeight : it.h;
+            const p = clamp(cur / run), p2 = clamp((cur - run) / (it.h * .9));
+            const key = p + p2 * 3;
+            if (Math.abs(key - it.last) < .0003) break; it.last = key;
             if (p <= .0005) {
-              el.style.transform = el.style.opacity = el.style.borderRadius = '';
-              it.chars.forEach((c) => { c.style.transform = c.style.opacity = c.style.filter = c.style.transition = ''; });
-              it.sides.forEach((s) => { s.style.transform = s.style.opacity = ''; });
+              el.style.transform = el.style.opacity = '';
+              it.chars.forEach((c) => { c.style.transform = c.style.opacity = c.style.transition = ''; });
+              it.sides.forEach((s) => { s.style.transform = s.style.opacity = s.style.transition = ''; });
+              if (it.reel) it.reel.style.clipPath = '';
+              if (it.video && !it.video.paused) it.video.pause();
               break;
             }
-            const e = easeOut(p);
-            el.style.transform = `scale(${1 - e * .1})`;
-            el.style.borderRadius = `${e * 28}px`;
-            el.style.opacity = String(1 - e * .55);
-            const n = it.chars.length, mid = (n - 1) / 2;
+            // vídeo: carrega e toca só quando a cena começa
+            if (it.video) {
+              if (!it.loaded) {
+                it.loaded = true;
+                it.video.poster = it.video.dataset.poster;
+                const src = it.video.querySelector('source[data-src]');
+                if (src) { src.src = src.dataset.src; src.removeAttribute('data-src'); it.video.load(); }
+              }
+              if (p2 < 1 && it.video.paused) it.video.play().catch(() => {});
+              if (p2 >= 1 && !it.video.paused) it.video.pause();
+            }
+            // nome: as linhas se afastam e as letras se espaçam
+            const o = easeIO(clamp(p / .7));
             it.chars.forEach((c, i) => {
-              const cc = (i - mid) / mid, r = seed(i);
-              const q = easeIO(clamp(p * 1.25 - r * .2));
+              const line = it.line2.has(c) ? 1 : -1;
+              const idx = it.idx.get(c);
               c.style.transition = 'none';
-              c.style.transform = `translate3d(${cc * q * 260 * k}px, ${-q * (90 + r * 300) * k}px, 0) rotate(${cc * q * 28}deg) scale(${1 + q * .3})`;
-              c.style.opacity = String(clamp(1 - q * 1.15));
-              if (!small) c.style.filter = `blur(${q * 9}px)`;
+              c.style.transform = `translate3d(${line * o * vwN() * .42 + idx.off * o * 22 * k}px, 0, 0)`;
+              c.style.opacity = String(clamp(1 - clamp((p - .55) / .35)));
             });
             it.sides.forEach((s, i) => {
-              s.style.transform = `translate3d(${(i ? 1 : -1) * e * 220 * k}px, 0, 0)`;
-              s.style.opacity = String(clamp(1 - e * 2));
+              s.style.transition = 'none';
+              s.style.transform = `translate3d(${(i ? 1 : -1) * o * 120 * k}px, 0, 0)`;
+              s.style.opacity = String(clamp(1 - p * 3));
             });
+            // tela do vídeo: nasce no centro, vira um cartão e depois ocupa tudo
+            if (it.reel) {
+              const s1 = easeIO(clamp(p / .5)), s2 = easeIO(clamp((p - .45) / .55));
+              const iy = 50 - s1 * 28 - s2 * 22, ix = 50 - s1 * 22 - s2 * 28;
+              const rad = 22 * (1 - s2);
+              it.reel.style.clipPath = `inset(${iy}% ${ix}% ${iy}% ${ix}% round ${rad}px)`;
+              if (it.video) it.video.style.transform = `scale(${1.35 - .35 * easeOut(p)})`;
+              if (it.label) {
+                const l = easeOut(clamp((p - .78) / .22));
+                it.label.style.opacity = String(l);
+                it.label.style.transform = `translate3d(0, ${(1 - l) * 20}px, 0)`;
+                it.label.style.pointerEvents = l > .9 ? 'auto' : 'none';
+                it.label.tabIndex = l > .9 ? 0 : -1;
+              }
+            }
+            // a hero recua quando os projetos sobem por cima
+            el.style.transform = p2 > 0 ? `scale(${1 - easeOut(p2) * .07})` : '';
+            el.style.opacity = p2 > 0 ? String(1 - easeOut(p2) * .6) : '';
             break;
           }
           case 'head': {

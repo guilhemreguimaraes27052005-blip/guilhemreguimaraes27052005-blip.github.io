@@ -701,7 +701,7 @@ h3, h5, blockquote { margin: 0; }
    Coreografia de rolagem (html.fx — só com animações ativadas)
    ========================================================================== */
 .stage { position: relative; }
-.fx .stage > .hero { position: sticky; top: 0; z-index: 0; transform-origin: 50% 30%; will-change: transform, opacity; }
+.fx .stage > .hero { position: sticky; top: 0; z-index: 0; min-height: 100vh; transform-origin: 50% 30%; will-change: transform, opacity; }
 .fx .stage > .works { position: relative; z-index: 1; background: var(--bg); box-shadow: 0 -40px 90px 10px rgba(0, 0, 0, .75); }
 /* a coreografia substitui as revelações simples */
 .js.fx .reveal, .js.fx .reveal.is-in { opacity: 1; transform: none; transition: none; }
@@ -714,3 +714,43 @@ h3, h5, blockquote { margin: 0; }
 .mw-mask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .08em; margin-bottom: -.08em; }
 .mw { display: inline-block; will-change: transform; }
 .lead .w { transition: opacity .25s linear; }
+
+/* ---------- Sobre: colunas simétricas + selo ---------- */
+.about__portrait { position: relative; }
+.about__portrait img { object-position: 50% 35%; }
+.about__badge {
+  position: absolute; left: 14px; bottom: 14px; z-index: 1; display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 12px 7px 10px; border-radius: 999px; background: rgba(11, 11, 10, .72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  font: 500 12px/1 var(--sans); color: var(--text); letter-spacing: .01em; white-space: nowrap;
+}
+.about__badge i { position: relative; width: 7px; height: 7px; border-radius: 50%; background: #5fd17a; flex: none; }
+.about__badge i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #5fd17a; animation: badge-ping 2s var(--ease-out) infinite; }
+@keyframes badge-ping { 0% { transform: scale(1); opacity: .7; } 80%, 100% { transform: scale(3.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .about__badge i::after { animation: none; } }
+@media (min-width: 810px) {
+  .about__profile { align-items: stretch; }
+  .about__figure { justify-content: flex-start; }
+  .about__portrait { flex: 1 1 auto; height: auto; min-height: 320px; }
+  .about__copy { justify-content: space-between; }
+}
+@media (min-width: 1200px) { .steps { margin-top: 56px; } }
+
+/* ---------- Hero: o nome se abre e revela o trabalho (rolagem) ---------- */
+.hero__reel { display: none; }
+.fx .hero__reel {
+  display: block; position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none;
+  clip-path: inset(50% 50% 50% 50%); background: #111;
+}
+.fx .hero__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; }
+.fx .hero__reel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,11,10,.0) 45%, rgba(11,11,10,.75)); pointer-events: none; }
+.hero__reel-label {
+  position: absolute; left: 32px; bottom: 28px; z-index: 2; display: flex; flex-direction: column; gap: 10px;
+  color: var(--text); opacity: 0; transform: translateY(20px); pointer-events: none;
+}
+.hero__reel-title { font-family: var(--serif); font-weight: 400; font-size: clamp(36px, 4.4vw, 64px); line-height: .95; letter-spacing: -.03em; font-variation-settings: "opsz" 72, "wght" 300; }
+.hero__reel-label .uline { margin-top: 4px; }
+.fx .hero__title { z-index: 3; mix-blend-mode: difference; }
+.fx .hero__left, .fx .hero__right { z-index: 3; }
+.hero-runway { display: none; }
+.fx .hero-runway { display: block; height: 95vh; pointer-events: none; }
+@media (max-width: 809.98px) { .fx .hero-runway { height: 75vh; } .hero__reel-label { left: 18px; bottom: 18px; } }
