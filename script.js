@@ -109,6 +109,7 @@
     intro.classList.add('is-fade');
     await wait(420);
     intro.remove();
+    root.classList.remove('intro-handoff');
   };
 
   if (intro && root.classList.contains('has-intro')) {
@@ -135,7 +136,7 @@
       x += dir * (BASE + boost) * dt;
       if (x <= -w) x += w;
       if (x > 0) x -= w;
-      track.style.transform = `translate3d(${x}px,0,0)`;
+      track.style.transform = `translate3d(${x}px,0,0) skewX(${-fx.skew}deg)`;
       if (visible) requestAnimationFrame(step); else running = false;
     };
     const go = () => { if (!running) { running = true; lastT = performance.now(); lastY = scrollY; requestAnimationFrame(step); } };
@@ -168,251 +169,278 @@
   observe('.split[data-split="view"]', 0.3);
 
   /* ------------------------------------------------------------------
-     Hero → resto do site: o nome explode, os pedaços caem pela página
-     e se acumulam em cima dos cards, imagens, títulos e textos.
+     Coreografia de rolagem: cada seção "monta" na tela conforme a rolagem
+     (caixas, linhas, imagens e letras). Ligada à rolagem, com inércia.
   ------------------------------------------------------------------ */
-  const heroTitle = document.querySelector('.hero__title');
-  const heroEl = document.querySelector('.hero');
-  if (heroTitle && heroEl && !reduceMotion && 'getContext' in document.createElement('canvas')) {
-    const cv = document.createElement('canvas');
-    cv.className = 'shatter';
-    cv.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(cv);
-    const cx = cv.getContext('2d');
-    const sides = heroEl.querySelectorAll('.hero__left, .hero__right');
-    const COLOR = '#e8e5de';
-    const rand = (a, b) => a + Math.random() * (b - a);
-    let dpr = 1, vw = 0, vh = 0, small = false;
-    let exploded = false, running = false, pending = false;
-    let grains = [];            // pedaços em movimento (coordenadas do documento)
-    let landed = [];            // pedaços pousados {s, c, h, sz, jx}
-    let surfaces = [];          // superfícies onde a areia acumula
-    let lastSurvey = 0;
+  const fx = { skew: 0 };
+  if (!reduceMotion && 'requestAnimationFrame' in window) {
+    root.classList.add('fx');
+    const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+    const easeIO = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const seed = (i) => { const x = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
+    let vh = innerHeight, small = innerWidth < 810, cur = scrollY, lastCur = cur, running = false, items = [];
 
-    const size = () => {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      vw = innerWidth; vh = innerHeight; small = vw < 810;
-      cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
-    };
-
-    /* ---------- superfícies: topo de imagens, cards, botões e de cada linha de texto ---------- */
-    // caixas com borda/imagem visível (a areia pousa na linha de cima) e linhas de texto (pousa em cima das letras)
-    const BOX = '.sec-head, .card__img, .marquee, .about__portrait, .btn, .bar, .step__line, .cols';
-    const TEXT = '.sec-head .label, .sec-head .body, .card__title, .card__meta .body, .lead, .steps__label, .step__title, .step__text, .cta .kicker, .cta .display-2, .col .mono, .col__text, .col__list a, .about__figure figcaption';
-    const visible = (el) => {
-      const r = el.closest('.reveal, .split');
-      return !r || r.classList.contains('is-in');
-    };
-    const lineRects = (el) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const rows = [];
-      for (const r of range.getClientRects()) {
-        if (r.width < 2 || r.height < 2) continue;
-        const row = rows.find((q) => Math.abs(q.top - r.top) < r.height * .5);
-        if (row) { row.left = Math.min(row.left, r.left); row.right = Math.max(row.right, r.right); row.top = Math.min(row.top, r.top); row.h = Math.max(row.h, r.height); }
-        else rows.push({ left: r.left, right: r.right, top: r.top, h: r.height });
-      }
-      return rows.map((q) => ({ left: q.left, top: q.top + q.h * .1, width: q.right - q.left }));   // .2: aproxima do topo das letras
-    };
-    const survey = () => {
-      const sy = scrollY, sx = scrollX, keyed = new Map(surfaces.map((s) => [s.key, s]));
-      const next = [];
-      const add = (key, r, catchP) => {
-        if (r.width < 6) return;
-        const bin = small ? 2.5 : 3;
-        let s = keyed.get(key);
-        const n = Math.max(1, Math.ceil(r.width / bin));
-        if (!s || s.cols.length !== n) s = { key, cols: new Float32Array(n), sm: new Float32Array(n), bin, noise: Float32Array.from({ length: n }, () => Math.random()), dirty: true };
-        s.l = r.left + sx; s.t = r.top + sy; s.w = r.width; s.p = catchP;
-        next.push(s);
-      };
-      document.querySelectorAll(BOX).forEach((el, i) => { if (visible(el)) add('b' + i, el.getBoundingClientRect(), .3); });
-      document.querySelectorAll(TEXT).forEach((el, i) => { if (visible(el)) lineRects(el).forEach((r, k) => add(`t${i}.${k}`, r, .42)); });
-      // chão: fim da página (pega tudo que sobrou)
-      const page = document.querySelector('.page').getBoundingClientRect();
-      add('floor', { left: page.left + 22, top: page.bottom - (small ? 12 : 22), width: page.width - 44 }, 1);
-      next.sort((a, b) => a.t - b.t);
-      // descarta pilhas de superfícies que deixaram de existir
-      const alive = new Set(next);
-      if (landed.length) landed = landed.filter((g) => alive.has(g.s));
-      surfaces = next;
-      lastSurvey = performance.now();
-    };
-
-    /* ---------- explosão: as letras viram pedaços com velocidade ---------- */
-    const explode = () => {
-      const tr = heroTitle.getBoundingClientRect();
-      const ox = tr.left + scrollX, oy = tr.top + scrollY;
-      const PAD = 60;
-      const w = Math.ceil(tr.width + PAD * 2), h = Math.ceil(tr.height + PAD * 2);
-      const oc = document.createElement('canvas');
-      oc.width = w; oc.height = h;
-      const o = oc.getContext('2d');
-      o.fillStyle = '#fff';
-      heroTitle.querySelectorAll('.char').forEach((ch) => {
-        const cs = getComputedStyle(ch);
-        o.font = `${cs.fontStyle} 300 ${cs.fontSize} ${cs.fontFamily}`;
-        const m = o.measureText(ch.textContent);
-        const A = m.fontBoundingBoxAscent, D = m.fontBoundingBoxDescent;
-        let x = 0, y = 0, el = ch;
-        while (el && el !== heroTitle) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; }
-        o.fillText(ch.textContent, x + PAD, y + (ch.offsetHeight - (A + D)) / 2 + A + PAD);
-      });
-      const data = o.getImageData(0, 0, w, h).data;
-      const step = tr.width > 700 ? 3 : 2;
-      const pts = [];
-      for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) if (data[(y * w + x) * 4 + 3] > 120) pts.push([x, y]);
-      const keep = small ? 1800 : 4200;                  // pedaços que vão cair e acumular
-      const cxm = w / 2, cym = h / 2, k = Math.min(1, keep / pts.length), scale = small ? .55 : 1;
-      for (const [x, y] of pts) {
-        const ang = Math.atan2(y - cym, x - cxm) + rand(-.6, .6);
-        const sp = rand(120, 820) * scale;
-        grains.push({
-          x: ox - PAD + x, y: oy - PAD + y,
-          vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - rand(150, 520) * scale,
-          sz: step * rand(.75, 1.3), wob: rand(0, 6.28), vt: rand(230, 520),
-          life: Math.random() < k ? Infinity : rand(.5, 1.4),   // o resto vira poeira e some no ar
-          age: 0, spin: rand(-1, 1),
-        });
-      }
-      heroTitle.style.transition = 'opacity .12s';
-      heroTitle.style.opacity = '0';
-      exploded = true;
-      survey();
-      start();
-    };
-
-    /* ---------- física: gravidade, balanço, pouso e deslizamento ---------- */
-    const MAX_LANDED = () => (small ? 3000 : 9000);
-    const land = (g, s) => {
-      let c = Math.floor((g.x - s.l) / s.bin);
-      const n = s.cols.length, sz = g.sz;
-      const REPOSE = sz * .8;                             // inclinação máxima do monte (como areia)
-      for (let k = 0; k < 60; k++) {                      // escorrega para o vizinho mais baixo
-        const here = s.cols[c];
-        if ((c === 0 || c === n - 1) && here > REPOSE * 2 && Math.random() < .6) return false;   // cai pela borda
-        const L = c > 0 ? s.cols[c - 1] : 1e9, R = c < n - 1 ? s.cols[c + 1] : 1e9;
-        const goL = here - L > REPOSE, goR = here - R > REPOSE;
-        if (goL && goR) c += Math.random() < .5 ? -1 : 1;
-        else if (goL) c--; else if (goR) c++; else break;
-      }
-      const hh = s.cols[c];
-      s.cols[c] += sz * 1.25;                              // cada pedaço vale um punhado de areia
-      if (c > 0) s.cols[c - 1] += sz * .6;
-      if (c < n - 1) s.cols[c + 1] += sz * .6;
-      if (c > 1) s.cols[c - 2] += sz * .2;
-      if (c < n - 2) s.cols[c + 2] += sz * .2;
-      s.dirty = true;
-      landed.push({ s, c, h: hh, sz, jx: rand(-s.bin * .6, s.bin * .6) });
-      return true;
-    };
-    const findLower = (y) => { let lo = 0, hi = surfaces.length; while (lo < hi) { const m = (lo + hi) >> 1; if (surfaces[m].t < y) lo = m + 1; else hi = m; } return lo; };
-
-    let last = 0;
-    const tick = (now) => {
-      const dt = Math.min(.033, (now - last) / 1000 || .016); last = now;
-      if (now - lastSurvey > 700) survey();
-      const G = 1500, full = landed.length >= MAX_LANDED();
+    const docTop = (el) => { let t = 0; while (el) { t += el.offsetTop; el = el.offsetParent; } return t; };
+    // quebra o texto em palavras dentro de máscaras (para subir "de dentro" da linha)
+    const maskWords = (el) => {
+      if (!el || el.dataset.fxSplit) return [];
+      el.dataset.fxSplit = '1';
       const out = [];
-      for (const g of grains) {
-        g.age += dt;
-        if (g.age > g.life) continue;
-        g.vy = Math.min(g.vt, g.vy + G * dt);
-        g.vx *= 1 - 1.6 * dt;
-        const nx = g.x + (g.vx + Math.sin(g.age * 2.6 + g.wob) * 38) * dt;
-        const ny = g.y + g.vy * dt;
-        let done = false;
-        if (g.vy > 0 && g.life === Infinity) {
-          for (let i = findLower(g.y - 60); i < surfaces.length; i++) {
-            const s = surfaces[i];
-            if (s.t > ny + 60) break;
-            if (nx < s.l || nx > s.l + s.w) continue;
-            const c = Math.floor((nx - s.l) / s.bin), top = s.t - s.cols[c];
-            if (g.y <= top && ny >= top) {
-              if (g.passed === s) continue;
-              g.passed = s;
-              if (Math.random() > s.p) continue;      // parte atravessa e segue caindo
-              g.x = nx;
-              if (full) { done = true; break; }
-              if (land(g, s)) { done = true; break; }
-              g.vx = (c < s.cols.length / 2 ? -1 : 1) * rand(40, 90); // escorregou pela borda
+      const walk = (node) => {
+        [...node.childNodes].forEach((n) => {
+          if (n.nodeType === 3) {
+            const frag = document.createDocumentFragment();
+            n.textContent.split(/(\s+)/).forEach((part) => {
+              if (!part) return;
+              if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+              const m = document.createElement('span'); m.className = 'mw-mask';
+              const w = document.createElement('span'); w.className = 'mw'; w.textContent = part;
+              m.appendChild(w); frag.appendChild(m); out.push(w);
+            });
+            n.replaceWith(frag);
+          } else if (n.nodeType === 1 && !n.classList.contains('icon')) walk(n);
+        });
+      };
+      walk(el);
+      return out;
+    };
+    // palavras soltas (para o texto que "acende" palavra por palavra)
+    const splitWords = (el) => {
+      const out = [];
+      const walk = (node) => {
+        [...node.childNodes].forEach((n) => {
+          if (n.nodeType === 3) {
+            const frag = document.createDocumentFragment();
+            n.textContent.split(/(\s+)/).forEach((part) => {
+              if (!part) return;
+              if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+              const w = document.createElement('span'); w.className = 'w'; w.textContent = part;
+              frag.appendChild(w); out.push(w);
+            });
+            n.replaceWith(frag);
+          } else if (n.nodeType === 1) walk(n);
+        });
+      };
+      walk(el);
+      return out;
+    };
+
+    const handled = new Set();
+    const build = () => {
+      vh = innerHeight; small = innerWidth < 810;
+      items = [];
+      const add = (el, kind, extra = {}) => { if (!el) return; handled.add(el); items.push({ el, kind, top: docTop(el), h: el.offsetHeight, last: -1, ...extra }); };
+
+      // HERO (home): nome se dispersa em profundidade, a hero recua como um cartão
+      const hero = document.querySelector('.stage > .hero');
+      if (hero) add(hero, 'hero', { chars: [...hero.querySelectorAll('.hero__title .char')], sides: [...hero.querySelectorAll('.hero__left, .hero__right')], title: hero.querySelector('.hero__title') });
+      // cabeçalhos das outras páginas: título se dispersa ao sair
+      document.querySelectorAll('.phead, .whead, .ahead').forEach((el) => add(el, 'head', { chars: [...el.querySelectorAll('.split .char')], sides: [...el.querySelectorAll('.phead__side, .whead__side, .metaline')] }));
+
+      // títulos de seção: palavras sobem da máscara e a linha se desenha
+      document.querySelectorAll('.sec-head').forEach((el) => {
+        const words = el._fxWords || (el._fxWords = [...maskWords(el.querySelector('.label')), ...maskWords(el.querySelector('.sec-head__right .body'))]);
+        add(el, 'sechead', { words, rule: el.querySelector('.sec-head__rule') });
+      });
+
+      // cards: entram em 3D como páginas se abrindo; imagem revela e ganha parallax
+      document.querySelectorAll('.grid__cell').forEach((cell) => {
+        const row = cell.parentElement;
+        add(cell, 'cell', {
+          left: cell === row.firstElementChild,
+          row, firstInRow: cell === row.firstElementChild,
+          box: cell.querySelector('.card__img'), img: cell.querySelector('.card__img img'), meta: cell.querySelector('.card__meta'),
+        });
+      });
+
+      // faixa de serviços: inclina com a velocidade (ver marquee)
+      // SOBRE: foto revela de baixo para cima, texto acende palavra por palavra, etapas em cascata
+      const portrait = document.querySelector('.about__portrait');
+      if (portrait) add(portrait, 'portrait', { img: portrait.querySelector('img'), cap: document.querySelector('.about__figure figcaption') });
+      const lead = document.querySelector('.about .lead');
+      if (lead) add(lead, 'lead', { words: lead._fxWords || (lead._fxWords = splitWords(lead)) });
+      document.querySelectorAll('.steps__label').forEach((el) => add(el, 'rise'));
+      document.querySelectorAll('.step').forEach((el, i) => add(el, 'step', { i, line: el.querySelector('.step__line') }));
+
+      // RODAPÉ: letras vêm de longe e se juntam; botão surge
+      document.querySelectorAll('.cta').forEach((el) => add(el, 'cta', {
+        chars: [...el.querySelectorAll('.split .char')], kicker: el.querySelector('.kicker'), btn: el.querySelector('.btn'),
+      }));
+      document.querySelectorAll('.col').forEach((el, i) => add(el, 'col', { i }));
+
+      // imagens grandes das páginas de projeto: moldura abre + zoom de profundidade
+      document.querySelectorAll('.lead-img .wimg, .showcase__frame, .fig .wimg, .next__figure .wimg').forEach((el) => add(el, 'media', { img: el.querySelector('img, video') }));
+
+      // tudo o mais que antes só "aparecia": sobe suave com a rolagem
+      document.querySelectorAll('.reveal').forEach((el) => {
+        if (handled.has(el) || el.closest('.grid__cell') || el.classList.contains('lead') || el.classList.contains('step')) return;
+        if (el.matches('.sec-head, .steps__label, .about__figure')) return;
+        add(el, 'rise');
+      });
+      document.querySelectorAll('.about__figure').forEach((el) => { el.style.opacity = '1'; });
+      items.forEach((it) => (it.last = -1));
+    };
+
+    // progresso de entrada: topo do elemento indo de "a" a "b" (fração da altura da tela)
+    const enter = (it, a = 1, b = .55) => clamp((vh * a - (it.top - cur)) / (vh * (a - b)));
+    const through = (it) => clamp((cur + vh - it.top) / (vh + it.h));
+
+    const render = () => {
+      const k = small ? .55 : 1;
+      for (const it of items) {
+        const el = it.el;
+        // ignora o que está longe da tela
+        if (it.kind !== 'hero' && it.kind !== 'head' && (it.top - cur > vh * 1.3 || it.top + it.h - cur < -vh * .6)) continue;
+        switch (it.kind) {
+          case 'hero': {
+            const p = clamp(cur / (it.h * .9));
+            if (Math.abs(p - it.last) < .0005) break; it.last = p;
+            if (p <= .0005) {
+              el.style.transform = el.style.opacity = el.style.borderRadius = '';
+              it.chars.forEach((c) => { c.style.transform = c.style.opacity = c.style.filter = c.style.transition = ''; });
+              it.sides.forEach((s) => { s.style.transform = s.style.opacity = ''; });
+              break;
             }
+            const e = easeOut(p);
+            el.style.transform = `scale(${1 - e * .1})`;
+            el.style.borderRadius = `${e * 28}px`;
+            el.style.opacity = String(1 - e * .55);
+            const n = it.chars.length, mid = (n - 1) / 2;
+            it.chars.forEach((c, i) => {
+              const cc = (i - mid) / mid, r = seed(i);
+              const q = easeIO(clamp(p * 1.25 - r * .2));
+              c.style.transition = 'none';
+              c.style.transform = `translate3d(${cc * q * 260 * k}px, ${-q * (90 + r * 300) * k}px, 0) rotate(${cc * q * 28}deg) scale(${1 + q * .3})`;
+              c.style.opacity = String(clamp(1 - q * 1.15));
+              if (!small) c.style.filter = `blur(${q * 9}px)`;
+            });
+            it.sides.forEach((s, i) => {
+              s.style.transform = `translate3d(${(i ? 1 : -1) * e * 220 * k}px, 0, 0)`;
+              s.style.opacity = String(clamp(1 - e * 2));
+            });
+            break;
+          }
+          case 'head': {
+            const p = clamp(cur / Math.max(1, it.h + it.top - 100));
+            if (Math.abs(p - it.last) < .0005) break; it.last = p;
+            const n = it.chars.length, mid = (n - 1) / 2;
+            it.chars.forEach((c, i) => {
+              if (p <= .0005) { c.style.transform = c.style.opacity = c.style.filter = c.style.transition = ''; return; }
+              const cc = (i - mid) / Math.max(1, mid), r = seed(i + 7);
+              const q = easeIO(clamp(p * 1.3 - r * .25));
+              c.style.transition = 'none';
+              c.style.transform = `translate3d(${cc * q * 160 * k}px, ${-q * (60 + r * 200) * k}px, 0) rotate(${cc * q * 18}deg)`;
+              c.style.opacity = String(clamp(1 - q * 1.2));
+              if (!small) c.style.filter = `blur(${q * 7}px)`;
+            });
+            it.sides.forEach((s, i) => { s.style.opacity = p <= .0005 ? '' : String(clamp(1 - p * 2)); });
+            break;
+          }
+          case 'sechead': {
+            const q = enter(it, .98, .62);
+            if (Math.abs(q - it.last) < .0005) break; it.last = q;
+            it.words.forEach((w, i) => { const t = easeOut(clamp(q * 1.5 - i * .12)); w.style.transform = `translate3d(0, ${(1 - t) * 110}%, 0) rotate(${(1 - t) * 6}deg)`; });
+            if (it.rule) it.rule.style.setProperty('--l', easeOut(q).toFixed(4));
+            break;
+          }
+          case 'cell': {
+            const q = enter(it, 1.05, .3), e = easeOut(q), r = through(it);
+            const key = q + r * 7;
+            if (Math.abs(key - it.last) < .0005) break; it.last = key;
+            const inv = 1 - e;
+            el.style.transformOrigin = it.left ? 'left center' : 'right center';
+            el.style.transform = inv < .001 ? '' : `translate3d(0, ${inv * 170 * k}px, 0) rotateY(${inv * (it.left ? 24 : -24)}deg) rotateX(${inv * 12}deg) scale(${.88 + .12 * e})`;
+            el.style.opacity = String(clamp(q * 1.6));
+            if (it.box) it.box.style.clipPath = inv < .001 ? '' : `inset(${inv * 16}% ${inv * 12}% ${inv * 16}% ${inv * 12}% round ${inv * 18}px)`;
+            if (it.img) it.img.style.transform = `translate3d(0, ${(r - .5) * -60 * k}px, 0) scale(${1.12 + inv * .3})`;
+            if (it.meta) { const m = easeOut(clamp(q * 1.4 - .35)); it.meta.style.transform = `translate3d(0, ${(1 - m) * 28}px, 0)`; it.meta.style.opacity = String(m); }
+            el.style.setProperty('--l', e.toFixed(4));
+            if (it.firstInRow) it.row.style.setProperty('--l', e.toFixed(4));
+            break;
+          }
+          case 'portrait': {
+            const q = enter(it, 1, .35), e = easeOut(q), r = through(it);
+            const key = q + r * 7; if (Math.abs(key - it.last) < .0005) break; it.last = key;
+            el.style.clipPath = e > .999 ? '' : `inset(${(1 - e) * 100}% 0 0 0)`;
+            if (it.img) it.img.style.transform = `translate3d(0, ${(r - .5) * -50 * k}px, 0) scale(${1.15 + (1 - e) * .35})`;
+            if (it.cap) it.cap.style.opacity = String(clamp(q * 2 - 1));
+            break;
+          }
+          case 'lead': {
+            const q = enter(it, .92, .25);
+            if (Math.abs(q - it.last) < .0005) break; it.last = q;
+            const n = it.words.length;
+            it.words.forEach((w, i) => { w.style.opacity = String(.13 + .87 * clamp((q * (n + 5) - i) / 5)); });
+            break;
+          }
+          case 'step': {
+            const q = enter(it, 1, .6), e = easeOut(clamp(q * 1.2 - (it.i % 2) * .12));
+            if (Math.abs(e - it.last) < .0005) break; it.last = e;
+            el.style.transform = `translate3d(0, ${(1 - e) * 70}px, 0)`;
+            el.style.opacity = String(clamp(e * 1.4));
+            if (it.line) it.line.style.transform = `scaleX(${easeIO(clamp(q * 1.3 - .2))})`;
+            break;
+          }
+          case 'cta': {
+            const q = enter(it, 1, .3), e = easeOut(q);
+            if (Math.abs(q - it.last) < .0005) break; it.last = q;
+            const n = it.chars.length, mid = (n - 1) / 2, inv = 1 - e;
+            it.chars.forEach((c, i) => {
+              const cc = (i - mid) / mid, r = seed(i + 31);
+              const t = 1 - easeOut(clamp(q * 1.3 - r * .3));
+              c.style.transform = t < .001 ? '' : `translate3d(${cc * t * 420 * k}px, ${(r - .5) * t * 260 * k}px, 0) rotate(${-cc * t * 45}deg) scale(${1 + t * .6})`;
+              c.style.opacity = String(clamp(1 - t * 1.1));
+              if (!small) c.style.filter = t < .001 ? '' : `blur(${t * 10}px)`;
+            });
+            if (it.kicker) { it.kicker.style.opacity = String(clamp(q * 1.8)); it.kicker.style.transform = `translate3d(0, ${inv * 30}px, 0)`; }
+            if (it.btn) { const b = easeOut(clamp(q * 1.5 - .45)); it.btn.style.opacity = String(b); it.btn.style.transform = `translate3d(0, ${(1 - b) * 30}px, 0) scale(${.8 + .2 * b})`; }
+            break;
+          }
+          case 'col': {
+            const q = enter(it, 1.02, .75), e = easeOut(clamp(q * 1.3 - it.i * .1));
+            if (Math.abs(e - it.last) < .0005) break; it.last = e;
+            el.style.transform = `translate3d(0, ${(1 - e) * 50}px, 0)`; el.style.opacity = String(e);
+            break;
+          }
+          case 'media': {
+            const q = enter(it, 1.05, .45), e = easeOut(q), r = through(it);
+            const key = q + r * 7; if (Math.abs(key - it.last) < .0005) break; it.last = key;
+            el.style.clipPath = e > .999 ? '' : `inset(${(1 - e) * 12}% ${(1 - e) * 8}% ${(1 - e) * 12}% ${(1 - e) * 8}% round ${(1 - e) * 16}px)`;
+            if (it.img) it.img.style.transform = `translate3d(0, ${(r - .5) * -40 * k}px, 0) scale(${1.08 + (1 - e) * .25})`;
+            break;
+          }
+          case 'rise': {
+            const q = enter(it, 1, .65), e = easeOut(q);
+            if (Math.abs(e - it.last) < .0005) break; it.last = e;
+            el.style.transform = e > .999 ? '' : `translate3d(0, ${(1 - e) * 70}px, 0)`;
+            el.style.opacity = String(clamp(e * 1.3));
+            break;
           }
         }
-        if (done) continue;
-        g.x = nx; g.y = ny;
-        if (g.y > document.documentElement.scrollHeight + 40) continue;
-        out.push(g);
       }
-      grains = out;
-      draw();
-      if (grains.length) requestAnimationFrame(tick); else { running = false; survey(); draw(); }
-    };
-    const start = () => { if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); } };
-
-    const draw = () => {
-      const sy = scrollY, sx = scrollX;
-      cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      cx.clearRect(0, 0, vw, vh);
-      cx.fillStyle = COLOR;
-      // montes de areia: silhueta suave + grãos soltos na borda
-      for (const s of surfaces) {
-        const top = s.t - sy;
-        if (top < -60 || top - 80 > vh) continue;
-        const n = s.cols.length;
-        if (s.dirty) {                                    // suaviza o perfil do monte
-          const a = s.sm; a.set(s.cols);
-          for (let pass = 0; pass < 2; pass++) for (let i = 1; i < n - 1; i++) a[i] = (a[i - 1] + a[i] * 2 + a[i + 1]) / 4;
-          s.dirty = false;
-          s.has = a.some((v) => v > .3);
-        }
-        if (!s.has) continue;
-        const x0 = s.l - sx, a = s.sm;
-        cx.globalAlpha = .9;
-        cx.beginPath();
-        cx.moveTo(x0, top);
-        for (let i = 0; i < n; i++) cx.lineTo(x0 + (i + .5) * s.bin, top - a[i]);
-        cx.lineTo(x0 + s.w, top);
-        cx.closePath();
-        cx.fill();
-        cx.globalAlpha = .75;
-        for (let i = 0; i < n; i += 2) {                  // textura de grãos no topo
-          if (a[i] < .6) continue;
-          const nz = s.noise[i];
-          const gs = 1.2 + nz * 1.8;
-          cx.fillRect(x0 + i * s.bin + nz * 2, top - a[i] - gs * .5 + nz, gs, gs);
-        }
-      }
-      for (const g of grains) {
-        const x = g.x - sx, y = g.y - sy;
-        if (y < -10 || y > vh + 10 || x < -10 || x > vw + 10) continue;
-        cx.globalAlpha = g.life === Infinity ? 1 : Math.max(0, 1 - g.age / g.life);
-        if (g.spin > .45 && g.age < 2.5) {
-          cx.save(); cx.translate(x, y); cx.rotate(g.spin * g.age * 5); cx.fillRect(-g.sz / 2, -g.sz / 2, g.sz, g.sz * 1.7); cx.restore();
-        } else cx.fillRect(x, y, g.sz, g.sz);
-      }
-      cx.globalAlpha = 1;
     };
 
-    /* ---------- rolagem: dispara a explosão; no topo o nome se remonta ---------- */
-    const onScroll = () => {
-      pending = false;
-      const p = Math.max(0, Math.min(1, scrollY / (heroEl.offsetHeight * .5)));
-      sides.forEach((el) => (el.style.opacity = p > 0 ? String(Math.max(0, 1 - p * 2.2)) : ''));
-      if (!exploded && scrollY > 30 && root.classList.contains('is-loaded')) explode();
-      else if (exploded && scrollY < 4) {
-        exploded = false;
-        heroTitle.style.transition = 'opacity .8s';
-        heroTitle.style.opacity = '';
-      }
-      if (!running) draw();
+    // inércia: o valor de rolagem usado nas animações persegue o real suavemente
+    let lastT = performance.now();
+    const loop = (now) => {
+      const dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
+      const target = scrollY;
+      cur += (target - cur) * (1 - Math.exp(-dt * 11));
+      if (Math.abs(target - cur) < .1) cur = target;
+      fx.skew = clamp((cur - lastCur) * (small ? .25 : .35), -12, 12);
+      lastCur = cur;
+      render();
+      if (cur !== target || Math.abs(fx.skew) > .05) requestAnimationFrame(loop); else { running = false; fx.skew = 0; }
     };
-    size();
-    cv.style.opacity = '1';
-    addEventListener('scroll', () => { if (!pending) { pending = true; requestAnimationFrame(onScroll); } }, { passive: true });
+    const kick = () => { if (!running) { running = true; lastT = performance.now(); requestAnimationFrame(loop); } };
+    build(); render();
+    addEventListener('scroll', kick, { passive: true });
     let rt;
-    addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { size(); landed = []; surfaces = []; survey(); draw(); }, 200); });
+    const rebuild = () => { clearTimeout(rt); rt = setTimeout(() => { build(); render(); }, 150); };
+    addEventListener('resize', rebuild);
+    addEventListener('load', rebuild);
+    if (document.fonts) document.fonts.ready.then(rebuild);
   }
 
   /* ------------------------------------------------------------------
