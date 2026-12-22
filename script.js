@@ -53,7 +53,8 @@
       for (const [t, c] of code) {
         if (left <= 0) break;
         const part = t.slice(0, left); left -= part.length;
-        out += `<span class="${c || 'n'}">${esc(part)}</span>`;
+        // o texto é desenhado por CSS (::before) — é decorativo, não conteúdo de leitura
+        out += `<span class="${c || 'n'}" data-t="${esc(part).replace(/"/g, '&quot;')}"></span>`;
       }
       codeEl.innerHTML = out + '<span class="caret"></span>';
     };

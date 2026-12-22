@@ -657,6 +657,9 @@ h3, h5, blockquote { margin: 0; }
 .intro__code .k { color: #e8e5de; }        /* conteúdo (o nome) */
 .intro__code .sel { border-radius: 3px; transition: background-color .25s, color .25s; }
 .intro.is-select .intro__code .sel { background: rgba(120, 160, 255, .35); color: #fff; }
+.intro__code [data-t]::before { content: attr(data-t); }
+.editor__file::before { content: "index.html — portfolio"; }
+.editor__nums::before { content: "1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9\A 10\A 11"; }
 .caret { display: inline-block; width: .55em; height: 1.15em; margin-left: 1px; vertical-align: -.2em; background: var(--text); animation: caret 1s steps(1) infinite; }
 @keyframes caret { 50% { opacity: 0; } }
 
