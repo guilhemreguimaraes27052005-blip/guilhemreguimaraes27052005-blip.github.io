@@ -249,6 +249,9 @@
           chars, line2, idx, sides: [...hero.querySelectorAll('.hero__left, .hero__right')],
           reel: hero.querySelector('.hero__reel'), video, label: hero.querySelector('.hero__reel-label'),
           runway: document.querySelector('.hero-runway'), loaded: it0(video),
+          poster: hero.querySelector('.hero__poster'),
+          // Safari pode deixar vídeo recortado preto: lá fica só a imagem
+          noVideo: /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent),
         });
       }
       // cabeçalhos das outras páginas: título se dispersa ao sair
@@ -324,12 +327,14 @@
               if (it.video && !it.video.paused) it.video.pause();
               break;
             }
-            // vídeo: carrega e toca só quando a cena começa
-            if (it.video) {
+            // imagem do projeto sempre por trás (nunca fica tela preta);
+            // o vídeo só aparece por cima quando realmente começa a tocar
+            if (it.poster && !it.poster.src) it.poster.src = it.poster.dataset.src;
+            if (it.video && !it.noVideo) {
               if (!it.loaded) {
                 it.loaded = true;
-                it.video.poster = it.video.dataset.poster;
                 const src = it.video.querySelector('source[data-src]');
+                it.video.addEventListener('playing', () => it.video.classList.add('is-playing'));
                 if (src) { src.src = src.dataset.src; src.removeAttribute('data-src'); it.video.load(); }
               }
               if (p2 < 1 && it.video.paused) it.video.play().catch(() => {});
@@ -355,7 +360,9 @@
               const iy = 50 - s1 * 28 - s2 * 22, ix = 50 - s1 * 22 - s2 * 28;
               const rad = 22 * (1 - s2);
               it.reel.style.clipPath = `inset(${iy}% ${ix}% ${iy}% ${ix}% round ${rad}px)`;
-              if (it.video) it.video.style.transform = `scale(${1.35 - .35 * easeOut(p)})`;
+              const z = `scale(${1.35 - .35 * easeOut(p)})`;
+              if (it.video) it.video.style.transform = z;
+              if (it.poster) it.poster.style.transform = z;
               if (it.label) {
                 const l = easeOut(clamp((p - .78) / .22));
                 it.label.style.opacity = String(l);

@@ -741,7 +741,9 @@ h3, h5, blockquote { margin: 0; }
   display: block; position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none;
   clip-path: inset(50% 50% 50% 50%); background: #111;
 }
-.fx .hero__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; }
+.fx .hero__video, .fx .hero__poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; }
+.fx .hero__video { opacity: 0; transition: opacity .5s ease; }
+.fx .hero__video.is-playing { opacity: 1; }
 .fx .hero__reel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,11,10,.0) 45%, rgba(11,11,10,.75)); pointer-events: none; }
 .hero__reel-label {
   position: absolute; left: 32px; bottom: 28px; z-index: 2; display: flex; flex-direction: column; gap: 10px;
