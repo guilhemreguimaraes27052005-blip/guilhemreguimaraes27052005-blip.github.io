@@ -684,7 +684,8 @@ h3, h5, blockquote { margin: 0; }
 /* entrada do site depois da abertura */
 @keyframes nav-in { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
 .js.has-intro:not(.is-loaded) .nav { opacity: 0; }
-.js.has-intro:not(.is-loaded) .hero { opacity: 0; }
+/* durante a abertura o título da hero já fica desenhado por baixo dela (a abertura cobre tudo) */
+.js.has-intro:not(.is-loaded) .hero__title .char { opacity: 1; filter: none; transform: none; transition: none; }
 .js.has-intro.is-loaded .nav { animation: nav-in 1s var(--ease-out) .15s both; }
 /* troca da abertura para a hero: o título já aparece pronto, exatamente onde o nome pousou */
 .intro-handoff .hero__title .char { opacity: 1 !important; filter: none !important; transform: none !important; transition: none !important; will-change: auto !important; }
