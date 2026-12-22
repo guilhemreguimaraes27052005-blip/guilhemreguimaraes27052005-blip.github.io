@@ -662,7 +662,7 @@ h3, h5, blockquote { margin: 0; }
 
 /* dissolução do código */
 .intro.is-out .editor__bar, .intro.is-out .editor__nums, .intro.is-out .intro__code > :not(.sel) {
-  opacity: 0; filter: blur(6px); transition: opacity .5s ease, filter .6s ease;
+  opacity: 0; filter: blur(6px); visibility: hidden; transition: opacity .45s ease, filter .5s ease, visibility 0s .45s;
 }
 .intro.is-out .intro__code .sel { color: transparent; background: transparent; transition: color .2s, background-color .2s; }
 .intro.is-out .editor { background: transparent; border-color: transparent; box-shadow: none; transition: background-color .6s, border-color .6s, box-shadow .6s; }
