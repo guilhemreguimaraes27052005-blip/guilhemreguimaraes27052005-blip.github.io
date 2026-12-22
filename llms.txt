@@ -1,0 +1,30 @@
+# Guilherme — Web Designer
+
+> Web designer independente no Brasil. Cria sites institucionais, landing pages, templates e interfaces (UI) sob medida, com foco em performance, usabilidade e conversão. Atende clientes em todo o Brasil, remotamente.
+
+## Contato
+- WhatsApp: (69) 98493-8282 — https://wa.me/5569984938282?text=Ol%C3%A1%2C%20Guilherme%21%20Vi%20seu%20portf%C3%B3lio%20e%20quero%20conversar.
+- Site: https://guilhemreguimaraes27052005-blip.github.io/
+
+## Serviços
+- Criação de sites institucionais
+- Landing pages
+- UI Design
+- Templates para sites
+- Sites responsivos
+
+## Projetos
+- [NFC One](https://guilhemreguimaraes27052005-blip.github.io/projetos/nfc-one/): Cartões NFC (2025). Site para uma marca de cartões, pulseiras e tags com tecnologia NFC — inovação e sofisticação em cada detalhe.
+- [AIOHA](https://guilhemreguimaraes27052005-blip.github.io/projetos/aioha/): App Fitness (2025). Site para um app que integra saúde física e mental com tecnologia acessível.
+- [Choose to Move](https://guilhemreguimaraes27052005-blip.github.io/projetos/choose-to-move/): Fitness (2025). Site para um programa de exercícios acessíveis para todas as idades — do treino de corpo inteiro à yoga.
+- [BuyPV](https://guilhemreguimaraes27052005-blip.github.io/projetos/buypv/): Energia Renovável (2024). Site para uma empresa especializada na aquisição e gestão de usinas solares e eólicas.
+- [Aura E.A](https://guilhemreguimaraes27052005-blip.github.io/projetos/aura-ea/): Empreendedorismo (2025). Site para uma iniciativa que capacita jovens empreendedores no Reino Unido.
+- [Zoek Academia](https://guilhemreguimaraes27052005-blip.github.io/projetos/zoek-academia/): Template para academia (2024). Template exclusivo criado para uma agência, voltado a academias e profissionais de fitness.
+- [Zoek Spa](https://guilhemreguimaraes27052005-blip.github.io/projetos/zoek-spa/): Template para spa (2024). Template exclusivo criado para uma agência, voltado a spas e centros de bem-estar.
+- [Addept](https://guilhemreguimaraes27052005-blip.github.io/projetos/addept/): Tecnologia e automações (2024). Site para uma empresa especializada em automação com IA e chatbots.
+
+## Processo
+1. Descoberta — entende o negócio, o público e o objetivo do site.
+2. Design — layout exclusivo pensado para a marca e para gerar contatos.
+3. Desenvolvimento — site rápido, responsivo e fácil de atualizar.
+4. Lançamento — publicação, testes em todos os dispositivos e acompanhamento.

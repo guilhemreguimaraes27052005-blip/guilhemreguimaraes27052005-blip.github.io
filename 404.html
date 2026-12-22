@@ -7,12 +7,16 @@
   <title>Página não encontrada — Guilherme</title>
   <meta name="description" content="Esta página não existe. Volte para o portfólio.">
   <meta name="theme-color" content="#0b0b0a">
+  <meta name="robots" content="noindex, follow">
+  
+  <meta name="author" content="Guilherme">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Guilherme — Web Designer">
+  
   <meta property="og:title" content="Página não encontrada — Guilherme">
   <meta property="og:description" content="Esta página não existe. Volte para o portfólio.">
   <meta property="og:image" content="https://guilhemreguimaraes27052005-blip.github.io/assets/img/og.jpg">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
+  <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
   <meta property="og:locale" content="pt_BR">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/img/favicon-dark.png" media="(prefers-color-scheme: light)">
@@ -28,6 +32,7 @@
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="var(--sw,1.75)" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16" fill="none" stroke="currentColor" stroke-width="var(--sw,1.5)" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-wa" viewBox="0 0 24 24"><path fill="currentColor" d="M12.04 2a9.9 9.9 0 0 0-8.5 15l-1.4 5.1 5.24-1.37A9.9 9.9 0 1 0 12.04 2Zm0 18.1c-1.5 0-2.97-.4-4.25-1.17l-.3-.18-3.11.82.83-3.03-.2-.31a8.2 8.2 0 1 1 7.03 3.87Zm4.5-6.14c-.25-.12-1.46-.72-1.69-.8-.23-.08-.39-.12-.55.12-.17.25-.64.8-.78.96-.14.17-.29.19-.53.06-.25-.12-1.04-.38-1.98-1.22-.73-.65-1.23-1.46-1.37-1.7-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.13-.55-1.33-.76-1.82-.2-.48-.4-.41-.55-.42h-.47c-.17 0-.43.06-.66.31-.23.25-.86.85-.86 2.07 0 1.22.88 2.4 1.01 2.57.12.16 1.74 2.66 4.22 3.73.59.25 1.05.4 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.46-.6 1.67-1.18.2-.58.2-1.07.14-1.18-.06-.1-.22-.17-.47-.29Z"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="var(--sw,1.5)" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
 
@@ -76,7 +81,10 @@
         <h2 class="display-2 split" data-split="view" style="--start:.15s">
           <span class="word"><span class="char" style="--i:0">T</span><span class="char" style="--i:1">e</span><span class="char" style="--i:2">m</span></span> <span class="word"><span class="char" style="--i:3">u</span><span class="char" style="--i:4">m</span></span> <span class="word"><span class="char" style="--i:5">p</span><span class="char" style="--i:6">r</span><span class="char" style="--i:7">o</span><span class="char" style="--i:8">j</span><span class="char" style="--i:9">e</span><span class="char" style="--i:10">t</span><span class="char" style="--i:11">o</span></span><br><em><span class="word"><span class="char" style="--i:12">e</span><span class="char" style="--i:13">m</span></span> <span class="word"><span class="char" style="--i:14">m</span><span class="char" style="--i:15">e</span><span class="char" style="--i:16">n</span><span class="char" style="--i:17">t</span><span class="char" style="--i:18">e</span><span class="char" style="--i:19">?</span></span></em>
         </h2>
-        <a class="btn" href="mailto:seuemail@exemplo.com"><span>Iniciar um projeto</span><svg class="icon"><use href="#i-arrow"/></svg></a>
+        <div class="cta__actions">
+          <a class="btn btn--light" href="https://wa.me/5569984938282?text=Ol%C3%A1%2C%20Guilherme%21%20Vi%20seu%20portf%C3%B3lio%20e%20quero%20iniciar%20um%20projeto%20de%20site." target="_blank" rel="noopener"><span>Iniciar um projeto</span><svg class="icon"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn--wa" href="https://wa.me/5569984938282?text=Ol%C3%A1%2C%20Guilherme%21%20Vi%20seu%20portf%C3%B3lio%20e%20quero%20conversar." target="_blank" rel="noopener" aria-label="Conversar no WhatsApp: (69) 98493-8282"><svg class="icon icon--wa"><use href="#i-wa"/></svg><span>Conversar no WhatsApp</span></a>
+        </div>
       </div>
 
       <div class="cols">
@@ -103,8 +111,7 @@
         <div class="col col--contact">
           <p class="mono">Contato</p>
           <ul class="col__list">
-            <li><a class="link" href="mailto:seuemail@exemplo.com">seuemail@exemplo.com</a></li>
-            <li><a class="link" href="https://wa.me/" target="_blank" rel="noopener">WhatsApp</a></li>
+            <li><a class="link" href="https://wa.me/5569984938282?text=Ol%C3%A1%2C%20Guilherme%21%20Vi%20seu%20portf%C3%B3lio%20e%20quero%20conversar." target="_blank" rel="noopener">WhatsApp (69) 98493-8282</a></li>
           </ul>
         </div>
       </div>

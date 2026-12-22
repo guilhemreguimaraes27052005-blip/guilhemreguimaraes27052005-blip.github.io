@@ -746,3 +746,17 @@ h3, h5, blockquote { margin: 0; }
 .js.fx .grid__cell--line.is-in::after { --l: 1; }
 .js.fx .sec-head__rule { --l: 0; transition: transform 1.2s var(--ease-out) .2s; }
 .js.fx .sec-head.is-in .sec-head__rule { --l: 1; }
+
+/* ---------- Botões de destaque e WhatsApp ---------- */
+.cta__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+.btn--light { background: var(--text); color: var(--bg); }
+.btn--light::after { border-color: var(--text); }
+.btn--wa .icon--wa { width: 17px; height: 17px; color: #25d366; transition: color .3s var(--ease-btn); }
+@media (hover: hover) {
+  .btn--light:hover { background: transparent; color: var(--text); }
+  .btn--light:hover::after { border-color: var(--btn-line); }
+  .btn--wa:hover { background: #25d366; color: #0b0b0a; padding: 0 22px; gap: 10px; }
+  .btn--wa:hover::after { border-color: #25d366; }
+  .btn--wa:hover .icon--wa { color: #0b0b0a; }
+}
+@media (max-width: 809.98px) { .cta__actions { flex-direction: column; } }
