@@ -31,84 +31,91 @@
   const intro = document.getElementById('intro');
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const runIntro = async () => {
-    const count = intro.querySelector('.intro__count');
-    const bar = intro.querySelector('.intro__bar');
-    const strips = [...count.querySelectorAll('.odo__strip')];
-    // mockups desenhados num canvas (não contam como "maior elemento" no PageSpeed)
-    const canvas = intro.querySelector('.intro__canvas');
-    const ctx = canvas.getContext('2d');
-    const dpr = 1;   // resolução 1x basta para mockups que passam rápido e deixa a abertura leve
-    const fit = () => { const r = canvas.getBoundingClientRect(); canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr); };
-    fit();
-    const imgs = canvas.dataset.srcs.split(',').map((src) => { const im = new Image(); im.decoding = 'async'; im.src = src; return im; });
-    let shown = 0, shownAt = performance.now(), lastDraw = 0;
-    const draw = (now) => {
-      const im = imgs[shown];
-      if (!im.complete || !im.naturalWidth) return;
-      if (now - lastDraw < 32) return;   // ~30 quadros/s no zoom
-      lastDraw = now;
-      const W = canvas.width, H = canvas.height;
-      const z = 1 + .12 * Math.pow(1 - Math.min(1, (now - shownAt) / 900), 3);   // leve zoom-out a cada troca
-      const s = Math.max(W / im.naturalWidth, H / im.naturalHeight) * z;
-      const w = im.naturalWidth * s, h = im.naturalHeight * s;
-      ctx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+    const codeEl = intro.querySelector('.intro__code');
+    // o código da própria hero, com cores de editor
+    const T = (text, c = '') => [text, c];
+    const code = [
+      T('<', 't'), T('section', 't'), T(' class', 'a'), T('=', ''), T('"hero"', 's'), T('>', 't'), T('\n'),
+      T('  <', 't'), T('h1', 't'), T(' class', 'a'), T('=', ''), T('"title"', 's'), T('>', 't'), T('\n'),
+      T('    '), T('Guilherme', 'k sel'), T('\n'),
+      T('    <', 't'), T('em', 't'), T('>', 't'), T('Web Designer', 'k sel'), T('</', 't'), T('em', 't'), T('>', 't'), T('\n'),
+      T('  </', 't'), T('h1', 't'), T('>', 't'), T('\n'),
+      T('</', 't'), T('section', 't'), T('>', 't'), T('\n\n'),
+      T('.title', 't'), T(' {\n'),
+      T('  font', 'p'), T(': '), T('300 210px "Newsreader"', 'v'), T(';\n'),
+      T('  letter-spacing', 'p'), T(': '), T('-0.035em', 'v'), T(';\n'),
+      T('}'),
+    ];
+    const total = code.reduce((n, [t]) => n + t.length, 0);
+    const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const paint = (n) => {
+      let out = '', left = n;
+      for (const [t, c] of code) {
+        if (left <= 0) break;
+        const part = t.slice(0, left); left -= part.length;
+        out += `<span class="${c || 'n'}">${esc(part)}</span>`;
+      }
+      codeEl.innerHTML = out + '<span class="caret"></span>';
     };
-    // espera as fontes (no máx. 1s) para o nome não "piscar"
+    paint(0);
+
+    // espera as fontes (no máx. 0,5 s) para não "piscar"
     await Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), wait(500)]);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     intro.classList.add('is-on');
+    await wait(350);
 
-    const DUR = 2000, t0 = performance.now();
-    const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-    let lastSwap = t0 + 350;
+    // digitação (ritmo levemente irregular, como alguém digitando rápido)
+    const DUR = 1650, t0 = performance.now();
     await new Promise((done) => {
+      let last = -1;
       const tick = (now) => {
         const t = Math.min(1, (now - t0) / DUR);
-        const v = Math.round(ease(t) * 100);
-        const digits = String(v).padStart(3, '0');
-        if (digits !== count.dataset.v) {
-          count.dataset.v = digits;
-          strips.forEach((el, i) => el.style.setProperty('--d', digits[i]));
-        }
-        bar.style.setProperty('--p', ease(t));
-        if (now - lastSwap > 170 && t < .95) {
-          const next = (shown + 1) % imgs.length;
-          if (imgs[next].complete) { shown = next; shownAt = now; }
-          lastSwap = now;
-        }
-        draw(now);
+        const n = Math.round(total * (t < 1 ? t + Math.sin(t * 40) * .006 : 1));
+        if (n !== last) { paint(Math.max(0, Math.min(total, n))); last = n; }
         t < 1 ? requestAnimationFrame(tick) : done();
       };
       requestAnimationFrame(tick);
     });
 
-    await wait(150);
-    // mockups crescem e se dissolvem; contador e rótulos somem
-    intro.classList.add('is-out');
-    await wait(260);
+    // seleciona "Guilherme" e "Web Designer" no código
+    await wait(220);
+    intro.classList.add('is-select');
+    await wait(480);
 
-    // o nome voa até a posição exata do título da hero (cada linha para a sua linha)
+    // as palavras saem do código, crescem e voam até o título da hero
     const masks = [...intro.querySelectorAll('.intro__mask')];
+    const sels = [...codeEl.querySelectorAll('.sel')];
     const title = document.querySelector('.hero__title');
     const targets = title ? [title.querySelector('.word'), title.querySelector('.hero__role .word')] : [];
-    masks.forEach((m, i) => {
-      const from = m.querySelector('.intro__ch');
-      const to = targets[i];
-      if (!from || !to) return;
-      const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
-      m.style.setProperty('--dx', `${b.left - a.left}px`);
-      m.style.setProperty('--dy', `${b.bottom - a.bottom}px`);
+    const plan = masks.map((m, i) => {
+      const ch = m.querySelector('.intro__ch'), tok = sels[i], to = targets[i];
+      if (!ch || !tok || !to) return null;
+      const M = m.getBoundingClientRect(), L = ch.getBoundingClientRect(), Tk = tok.getBoundingClientRect(), B = to.getBoundingClientRect();
+      const sc = parseFloat(getComputedStyle(tok).fontSize) / parseFloat(getComputedStyle(ch).fontSize);
+      const ox = L.left - M.left, oy = L.top - M.top;
+      return {
+        m,
+        from: `translate3d(${Tk.left - (M.left + ox * sc)}px, ${(Tk.top + Tk.height / 2) - (M.top + (oy + L.height / 2) * sc)}px, 0) scale(${sc})`,
+        to: `translate3d(${B.left - L.left}px, ${B.bottom - L.bottom}px, 0) scale(1)`,
+      };
     });
+    plan.forEach((pl) => { if (pl) pl.m.style.transform = pl.from; });
+    intro.classList.add('is-out');
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await wait(120);
     intro.classList.add('is-fly');
-    await wait(1080);
+    plan.forEach((pl) => { if (pl) pl.m.style.transform = pl.to; });
+    await wait(1150);
 
     // pouso: o título da hero aparece pronto por baixo e a abertura se desfaz
     root.classList.add('intro-handoff');
     root.classList.remove('is-intro');
+    intro.classList.add('is-done');
     startSite();
-    intro.classList.add('is-fade');
-    await wait(420);
+    await wait(80);
     intro.remove();
+    await wait(400);
     root.classList.remove('intro-handoff');
   };
 
