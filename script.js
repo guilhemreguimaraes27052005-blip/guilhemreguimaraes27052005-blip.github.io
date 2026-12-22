@@ -297,6 +297,86 @@
   });
 
   /* ------------------------------------------------------------------
+     Briefing: valida, envia para o Wix Formulários (quando configurado)
+     e, se não houver Wix ou ele falhar, abre o WhatsApp com tudo preenchido
+  ------------------------------------------------------------------ */
+  const bform = document.getElementById('briefing');
+  if (bform) {
+    const msg = bform.querySelector('.bform__msg');
+    const btn = bform.querySelector('button[type="submit"]');
+    const done = document.querySelector('.bform-done');
+    const LABELS = {
+      nome: 'Nome', email: 'E-mail', whatsapp: 'WhatsApp', empresa: 'Empresa', tipo_projeto: 'Tipo de projeto', segmento: 'Segmento',
+      paginas: 'Páginas', objetivo: 'Objetivo', materiais: 'Já tem', site_atual: 'Site atual', referencias: 'Referências',
+      prazo: 'Prazo', investimento: 'Investimento', descricao: 'Descrição', origem: 'Como me encontrou',
+    };
+    const collect = () => {
+      const fd = new FormData(bform), out = {};
+      Object.keys(LABELS).forEach((k) => {
+        const v = fd.getAll(k).map((x) => String(x).trim()).filter(Boolean);
+        if (v.length) out[k] = v.join(', ');
+      });
+      return out;
+    };
+    const required = ['nome', 'email', 'whatsapp', 'tipo_projeto', 'objetivo', 'descricao'];
+    const fieldOf = (name) => (bform.querySelector(`[name="${name}"]`) || {}).closest && bform.querySelector(`[name="${name}"]`).closest('.field');
+    const validate = (data) => {
+      let first = null;
+      bform.querySelectorAll('.field.is-invalid').forEach((f) => f.classList.remove('is-invalid'));
+      required.forEach((k) => {
+        let bad = !data[k];
+        if (k === 'email' && data[k]) bad = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data[k]);
+        if (k === 'whatsapp' && data[k]) bad = data[k].replace(/\D/g, '').length < 10;
+        if (bad) { const f = fieldOf(k); if (f) { f.classList.add('is-invalid'); first = first || f; } }
+      });
+      return first;
+    };
+    bform.addEventListener('input', (e) => { const f = e.target.closest('.field'); if (f) f.classList.remove('is-invalid'); });
+    const viaWhatsApp = (data) => {
+      const lines = ['*Briefing de projeto* (enviado pelo portfólio)', ''].concat(
+        Object.keys(LABELS).filter((k) => data[k]).map((k) => `*${LABELS[k]}:* ${data[k]}`));
+      const url = `https://wa.me/${bform.dataset.wa}?text=${encodeURIComponent(lines.join('\n'))}`;
+      const w = window.open(url, '_blank');        // sem 'noopener' aqui: com ele o navegador sempre devolve null
+      if (w) { try { w.opener = null; } catch (e) {} } else location.href = url;   // bloqueador de pop-up: abre na mesma aba
+    };
+    const finish = (text) => {
+      msg.textContent = '';
+      bform.hidden = true;
+      if (done) {
+        if (text) done.querySelector('.bform-done__text').textContent = text;
+        done.hidden = false;
+        done.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+      }
+    };
+    bform.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (bform.querySelector('[name="site_url"]').value) return;            // robô de spam
+      const data = collect();
+      const bad = validate(data);
+      if (bad) {
+        msg.classList.remove('is-ok');
+        msg.textContent = 'Preencha os campos marcados para eu entender seu projeto.';
+        bad.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+        const el = bad.querySelector('input, textarea'); if (el) el.focus({ preventScroll: true });
+        return;
+      }
+      const endpoint = bform.dataset.endpoint;
+      if (!endpoint) { viaWhatsApp(data); finish('Abri seu WhatsApp com o briefing já preenchido — é só tocar em enviar. Te respondo em breve.'); return; }
+      btn.disabled = true; msg.classList.add('is-ok'); msg.textContent = 'Enviando…';
+      try {
+        const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 12000);
+        const r = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), signal: ctrl.signal });
+        clearTimeout(t);
+        if (!r.ok) throw new Error('status ' + r.status);
+        finish();
+      } catch (err) {
+        viaWhatsApp(data);
+        finish('Não consegui registrar pelo site agora, então abri seu WhatsApp com o briefing preenchido — é só enviar.');
+      } finally { btn.disabled = false; }
+    });
+  }
+
+  /* ------------------------------------------------------------------
      Image Trail (rastro de imagens seguindo o mouse no hero)
      imageWidth 100 · spacing 60 · lifetime .9s · max 9 · tilt 6
   ------------------------------------------------------------------ */
