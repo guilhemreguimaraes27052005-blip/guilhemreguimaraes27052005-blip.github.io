@@ -1,3 +1,4 @@
+@property --l { syntax: '<number>'; inherits: false; initial-value: 1; }
 /* ==========================================================================
    Awan — Branding Portfolio
    ========================================================================== */
@@ -702,19 +703,10 @@ h3, h5, blockquote { margin: 0; }
    Coreografia de rolagem (html.fx — só com animações ativadas)
    ========================================================================== */
 .stage { position: relative; }
-.fx .stage > .hero { position: sticky; top: 0; z-index: 0; min-height: 100vh; transform-origin: 50% 30%; will-change: transform, opacity; }
-.fx .stage > .works { position: relative; z-index: 1; background: var(--bg); box-shadow: 0 -40px 90px 10px rgba(0, 0, 0, .75); }
 /* a coreografia substitui as revelações simples */
-.js.fx .reveal, .js.fx .reveal.is-in { opacity: 1; transform: none; transition: none; }
-.js.fx .split[data-split="view"] .char, .js.fx .split[data-split="view"].is-in .char { opacity: 1; filter: none; transform: none; transition: none; }
-.js.fx .step .step__line { transition: none; }
-.fx .grid__row { perspective: 1600px; }
-.fx .grid__cell { backface-visibility: hidden; }
-.fx .card__img { will-change: clip-path; }
 .fx .card__img img, .fx .about__portrait img, .fx .wimg img { will-change: transform; }
 .mw-mask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .08em; margin-bottom: -.08em; }
 .mw { display: inline-block; will-change: transform; }
-.lead .w { transition: opacity .25s linear; }
 
 /* ---------- Sobre: colunas simétricas + selo ---------- */
 .about__portrait { position: relative; }
@@ -736,24 +728,12 @@ h3, h5, blockquote { margin: 0; }
 }
 @media (min-width: 1200px) { .steps { margin-top: 56px; } }
 
-/* ---------- Hero: o nome se abre e revela o trabalho (rolagem) ---------- */
-.hero__reel { display: none; }
-.fx .hero__reel {
-  display: block; position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none;
-  clip-path: inset(50% 50% 50% 50%); background: #111;
-}
-.fx .hero__video, .fx .hero__poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; }
-.fx .hero__video { opacity: 0; transition: opacity .5s ease; }
-.fx .hero__video.is-playing { opacity: 1; }
-.fx .hero__reel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11,11,10,.0) 45%, rgba(11,11,10,.75)); pointer-events: none; }
-.hero__reel-label {
-  position: absolute; left: 32px; bottom: 28px; z-index: 2; display: flex; flex-direction: column; gap: 10px;
-  color: var(--text); opacity: 0; transform: translateY(20px); pointer-events: none;
-}
-.hero__reel-title { font-family: var(--serif); font-weight: 400; font-size: clamp(36px, 4.4vw, 64px); line-height: .95; letter-spacing: -.03em; font-variation-settings: "opsz" 72, "wght" 300; }
-.hero__reel-label .uline { margin-top: 4px; }
-.fx .hero__title { z-index: 3; mix-blend-mode: difference; }
-.fx .hero__left, .fx .hero__right { z-index: 3; }
-.hero-runway { display: none; }
-.fx .hero-runway { display: block; height: 95vh; pointer-events: none; }
-@media (max-width: 809.98px) { .fx .hero-runway { height: 75vh; } .hero__reel-label { left: 18px; bottom: 18px; } }
+
+/* títulos de seção: palavras sobem ao aparecer */
+.js.fx .sec-head .mw { transform: translate3d(0, 110%, 0); }
+.js.fx .sec-head.is-in .mw { transform: none; transition: transform 1s var(--ease-out) calc(.15s + var(--wi, 0) * .07s); }
+/* linhas da grade se desenham quando o card aparece */
+.js.fx .grid__cell--line::after { --l: 0; transition: transform 1.2s var(--ease-out) var(--delay, 0s); }
+.js.fx .grid__cell--line.is-in::after { --l: 1; }
+.js.fx .sec-head__rule { --l: 0; transition: transform 1.2s var(--ease-out) .2s; }
+.js.fx .sec-head.is-in .sec-head__rule { --l: 1; }
